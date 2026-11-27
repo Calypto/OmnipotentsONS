@@ -8,7 +8,9 @@ var		int		BeamCount, OldBeamCount;
 
 var	sound	ChargingSound, ShockSound;
 
-var	FX_IonPlasmaTank_AimLaser	AimLaser;
+var	OmegaAimLaser	AimLaser;
+
+var()	bool	bAimLaser;			// show the team-colored aim laser while charging
 
 replication
 {
@@ -92,8 +94,14 @@ function SpawnBeamEffect(Vector Start, Rotator Dir, Vector HitLocation, Vector H
 
 function SpawnLaserBeam()
 {
+	if (!bAimLaser)
+		return;
+
 	CalcWeaponFire();
-    AimLaser = Spawn(class'FX_IonPlasmaTank_AimLaser', Self,, WeaponFireLocation, WeaponFireRotation);
+	if (Team == 1)
+		AimLaser = Spawn(class'OmegaAimLaserBlue', Self,, WeaponFireLocation, WeaponFireRotation);
+	else
+		AimLaser = Spawn(class'OmegaAimLaser', Self,, WeaponFireLocation, WeaponFireRotation);
 }
 
 function KillLaserBeam()
@@ -247,7 +255,10 @@ state ProjectileFireMode
 
 defaultproperties
 {
-     BeamEffectClass=Class'OnslaughtFull.ONSHoverTank_IonPlasma_BeamFire'
+     BeamEffectClass=Class'OmegaV2Omni.OmegaBeamFire'
+
+     // Team-colored charge-up aim laser on/off
+     bAimLaser=True
      
      ShockMomentum=50000.000000
      ShockRadius=2500.000000
