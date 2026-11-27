@@ -13,6 +13,13 @@ class ONSSpecialLinkBeamCatcher extends Vehicle notplaceable cacheexempt;
 var ONSPowerNode PowerNode;
 
 
+replication
+{
+	reliable if (bNetInitial && Role == ROLE_Authority)
+		PowerNode;
+}
+
+
 function PreBeginPlay()
 {
 	PowerNode = ONSPowerNode(Owner);

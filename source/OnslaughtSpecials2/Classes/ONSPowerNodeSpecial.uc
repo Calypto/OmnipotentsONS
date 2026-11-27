@@ -65,6 +65,9 @@ var() float SphereHeight;
 /** Whether to hold on to a link beam, similar to players and vehicles. */
 var() bool bCatchLinkBeamEnd;
 
+/** Whether the node base also holds on to a link beam. */
+var() bool bCatchLinkBeamEndOnBase;
+
 /** Whether players are blocked by the rotating energy sphere above an active node. */
 var() bool bSphereBlocksPlayers;
 
@@ -117,6 +120,17 @@ var HudBase.NumericWidget CountdownTimeWidget;
 
 var bool bInitializing, bResetting;
 var ONSSpecialLinkBeamCatcher SphereCatcher;
+var ONSSpecialLinkBeamBaseCatcher BaseCatcher;
+
+// Splash damage hits both the node and its base catcher with identical
+// parameters in the same tick. The last call is remembered here so the
+// identical call arriving through the other route can be dropped.
+var float SplashCheckTime;
+var int SplashCheckDamage;
+var Pawn SplashCheckInstigator;
+var class<DamageType> SplashCheckDamageType;
+var vector SplashCheckHitLocation;
+var bool bSplashCheckFromCatcher, bCatcherDamage;
 var ONSSpecialHudOverlay HudOverlay;
 var ONSSpecialPowerLinkUpdater LinkUpdater;
 
@@ -240,6 +254,64 @@ simulated event PostBeginPlay()
 		SphereCatcher = EnergySphere.Spawn(class'ONSSpecialLinkBeamCatcher', Self);
 		SphereCatcher.SetCollisionSize(EnergySphere.CollisionRadius, EnergySphere.CollisionHeight);
 	}
+	if (bCatchLinkBeamEndOnBase && Role == ROLE_Authority)
+		SpawnBaseCatcher();
+}
+
+
+/**
+Spawn the link beam catcher for the node base. Server only, clients get it by replication.
+*/
+function SpawnBaseCatcher()
+{
+	BaseCatcher = Spawn(class'ONSSpecialLinkBeamBaseCatcher', Self,, Location, Rotation);
+	if (BaseCatcher != None)
+		BaseCatcher.SetCollision(False, False); // enabled when constructing or active
+}
+
+
+/**
+Damage from the base catcher. Dropped if it duplicates the node's own last call.
+*/
+function CatcherTakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Momentum, class<DamageType> DamageType)
+{
+	if (SplashCheckTime == Level.TimeSeconds && !bSplashCheckFromCatcher && SplashCheckHitLocation == HitLocation
+		&& SplashCheckDamage == Damage && SplashCheckDamageType == DamageType && SplashCheckInstigator == InstigatedBy) {
+		SplashCheckTime = -1;
+		return;
+	}
+	SplashCheckTime         = Level.TimeSeconds;
+	SplashCheckDamage       = Damage;
+	SplashCheckInstigator   = InstigatedBy;
+	SplashCheckDamageType   = DamageType;
+	SplashCheckHitLocation  = HitLocation;
+	bSplashCheckFromCatcher = True;
+
+	bCatcherDamage = True;
+	TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
+	bCatcherDamage = False;
+}
+
+
+/**
+Drop damage that duplicates the base catcher's last call.
+*/
+function TakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Momentum, class<DamageType> DamageType)
+{
+	if (BaseCatcher != None && !bCatcherDamage) {
+		if (SplashCheckTime == Level.TimeSeconds && bSplashCheckFromCatcher && SplashCheckHitLocation == HitLocation
+			&& SplashCheckDamage == Damage && SplashCheckDamageType == DamageType && SplashCheckInstigator == InstigatedBy) {
+			SplashCheckTime = -1;
+			return;
+		}
+		SplashCheckTime         = Level.TimeSeconds;
+		SplashCheckDamage       = Damage;
+		SplashCheckInstigator   = InstigatedBy;
+		SplashCheckDamageType   = DamageType;
+		SplashCheckHitLocation  = HitLocation;
+		bSplashCheckFromCatcher = False;
+	}
+	Super.TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
 }
 
 
@@ -537,6 +609,8 @@ function Reset()
 		SphereCatcher = EnergySphere.Spawn(class'ONSSpecialLinkBeamCatcher', Self);
 		SphereCatcher.SetCollisionSize(EnergySphere.CollisionRadius, EnergySphere.CollisionHeight);
 	}
+	if (bCatchLinkBeamEndOnBase && BaseCatcher == None)
+		SpawnBaseCatcher(); // respawn catcher for base, since it was destroyed for some reason
 	bResetting = True;
 	Super.Reset();
 	bResetting = False;
@@ -620,6 +694,8 @@ simulated function PowerCoreConstructing()
 	else {
 		EnergySphere.SetCollision(True, bSphereBlocksPlayers);
 	}
+	if (BaseCatcher != None)
+		BaseCatcher.SetCollision(True, False);
 }
 
 
@@ -705,6 +781,8 @@ simulated function PowerCoreActive()
 		else {
 			EnergySphere.SetCollision(True, bSphereBlocksPlayers);
 		}
+		if (BaseCatcher != None)
+			BaseCatcher.SetCollision(True, False);
 		if (Level.NetMode != NM_DedicatedServer) {
 			if (DefenderTeamIndex == 0)
 				EnergySphere.Skins = EnergySphere.RedActiveSkins;
@@ -722,6 +800,19 @@ simulated function PowerCoreNeutral()
 	if (bCatchLinkBeamEnd) {
 		SphereCatcher.SetCollision(False, False);
 	}
+	if (BaseCatcher != None)
+		BaseCatcher.SetCollision(False, False);
+}
+
+
+simulated function PowerCoreDisabled()
+{
+	Super.PowerCoreDisabled();
+
+	if (SphereCatcher != None)
+		SphereCatcher.SetCollision(False, False);
+	if (BaseCatcher != None)
+		BaseCatcher.SetCollision(False, False);
 }
 
 
@@ -783,6 +874,8 @@ simulated function PowerCoreDestroyed()
 	if (bCatchLinkBeamEnd) {
 		SphereCatcher.SetCollision(False, False);
 	}
+	if (BaseCatcher != None)
+		BaseCatcher.SetCollision(False, False);
 
 	if (Level.NetMode != NM_DedicatedServer) {
 		PlaySound(DestroyedSound, SLOT_Misc, 5.0);
@@ -998,6 +1091,7 @@ defaultproperties
      LinkHealMultiplier=1.000000
      SphereHeight=370.000000
      bCatchLinkBeamEnd=True
+     bCatchLinkBeamEndOnBase=True
      bSphereBlocksPlayers=True
      bUntriggerActivationEvent=True
      BuiltAnnouncements(0)=(AnnouncementSound=Sound'OnslaughtSpecials2.Announcements.A_StatusAnnouncer_RedControlsTheCountdownNode',AnnouncementText="Red Controls the Countdown Node!")
