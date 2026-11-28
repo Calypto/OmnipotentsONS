@@ -75,7 +75,8 @@ simulated function PostBeginPlay()
     super.PostBeginPlay();
     if(bEnableTeleporter)
     {
-        class'PlayerMonitor'.static.Init(Level);
+        if (Role == ROLE_Authority)
+            class'PlayerMonitor'.static.Init(Level);
         SetTimer(1.0,true);
     }
 }
@@ -705,7 +706,7 @@ defaultproperties
      MomentumMult=0.010000
      DriverDamageMult=0.000000
      VehiclePositionString="in a Hospitaler"
-     VehicleNameString="Hospitaler 3.35"
+     VehicleNameString="Hospitaler 3.6"
      RanOverDamageType=Class'OnslaughtFull.DamTypeMASRoadkill'
      CrushedDamageType=Class'OnslaughtFull.DamTypeMASPancake'
      MaxDesireability=2.000000
