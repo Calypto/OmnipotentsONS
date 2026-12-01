@@ -23,6 +23,9 @@ var(LinkBeam) String MakeLinkForce;
 var(LinkBeam) float LinkFlexibility;
 var(LinkBeam) float VehicleDamageMult;
 var(LinkBeam) float LinkMultiplierCap;
+var(LinkBeam) bool  bLinkHealMultiplier;    // scale team healing (vehicles, nodes/cores) by linkers
+var(LinkBeam) float LinkHealMultiplier;     // heal bonus per linker
+var(LinkBeam) float LinkHealMultiplierCap;  // max total heal scale
 
 var float LinkMultiplier;  // linkers increase factor, not used in vampire, but will leave the code just in case want to add it back
 var VampireTank3TurretBeamEffect Beam;
@@ -420,6 +423,8 @@ simulated event Tick(float dt)
 													MyVampireTank.bLinking = true;
 													bIsHealingObjective = true;
 									  			AdjustedDamage = AdjustLinkDamage( NumLinks, None, AltDamage ); // no vehicle damage mutli on healing, passing in None deactivates.
+													if (bLinkHealMultiplier && NumLinks > 0)
+														AdjustedDamage *= FMin(LinkHealMultiplier * NumLinks + 1, LinkHealMultiplierCap);
 													HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
 													//if (!HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
 													//	LinkGun.ConsumeAmmo(ThisModeNum, -AmmoPerFire);
@@ -452,6 +457,8 @@ simulated event Tick(float dt)
 		if ( LinkedVehicle != None && bDoHit && (LinkedVehicle != ONSWeaponPawn(Owner).VehicleBase) )
 		{
 			AdjustedDamage = AdjustLinkDamage( NumLinks, None, AltDamage ) * Instigator.DamageScaling;
+			if (bLinkHealMultiplier && NumLinks > 0)
+				AdjustedDamage *= FMin(LinkHealMultiplier * NumLinks + 1, LinkHealMultiplierCap);
 		
 			 if(LinkedVehicle.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
 	     			   if (ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo) != None && !LinkedVehicle.IsVehicleEmpty())
@@ -739,6 +746,9 @@ defaultproperties
      VehicleDamageMult=1.50000
      LinkMultiplier = 0.00000 // No Link Stacking. 12/2024 pooty.
      LinkMultiplierCap = 3.0
+     bLinkHealMultiplier=True // team healing (not damage or self-heal) scales with linkers
+     LinkHealMultiplier=1.0 // each linker adds 100% healing
+     LinkHealMultiplierCap=4.0
      bInitAimError=True
      YawBone="rvGUNTurret"
      PitchBone="rvGUNbody"

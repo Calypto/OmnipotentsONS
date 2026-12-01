@@ -29,6 +29,9 @@ var float VehicleDamageMult;
 var config int VehicleHealScore; // how much occupied vehicle healing = 1pt player score
 var float RangeExtPerLink; // how much range is extended per linker
 var float LinkMultiplierCap;
+var() bool  bLinkHealMultiplier;    // scale team healing (vehicles, nodes/cores) by linkers
+var() float LinkHealMultiplier;     // heal bonus per linker
+var() float LinkHealMultiplierCap;  // max total heal scale
 
 var		bool bDoHit;
 var()	bool bFeedbackDeath;
@@ -365,6 +368,8 @@ state InstantFireMode
 							{
 								SetLinkTo(None);
 								bIsHealingObjective = true;
+								if (bLinkHealMultiplier && MyVampireTank.Links > 0)
+									AdjustedDamage *= FMin(LinkHealMultiplier * MyVampireTank.Links + 1, LinkHealMultiplierCap);
 								HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
 								//if (!HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
 									//LinkGun.ConsumeAmmo(ThisModeNum, -AmmoPerFire);
@@ -389,7 +394,9 @@ state InstantFireMode
 			if ( LinkedVehicle != None && bDoHit )
 			{
 				AdjustedDamage = AdjustLinkDamage( MyVampireTank.Links, None, Damage ); // Target None = No vehicle damage multiplier
-					
+				if (bLinkHealMultiplier && MyVampireTank.Links > 0)
+					AdjustedDamage *= FMin(LinkHealMultiplier * MyVampireTank.Links + 1, LinkHealMultiplierCap);
+
 		  	if(LinkedVehicle.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
 	        if (ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo) != None && !LinkedVehicle.IsVehicleEmpty())
                   ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo).AddHealBonus(FMin((AdjustedDamage * LinkedVehicle.LinkHealMult) / VehicleHealScore, LInkedVehicle.HealthMax - LinkedVehicle.Health)); 
@@ -847,6 +854,9 @@ defaultproperties
 		 VehicleHealScore=350
 		 RangeExtPerLink=500 // how much range is extended per linker
 		 LinkMultiplierCap = 2.5
+		 bLinkHealMultiplier=True // team healing (not damage or self-heal) scales with linkers
+		 LinkHealMultiplier=1.0 // each linker adds 100% healing
+		 LinkHealMultiplierCap=4.0
   
      AltFireRadius=1500.000000
      AltFireDamage=275.000000 //  phoenix. 350 but has no vehicle multiplier

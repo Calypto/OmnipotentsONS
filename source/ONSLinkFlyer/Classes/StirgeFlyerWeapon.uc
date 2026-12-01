@@ -52,6 +52,9 @@ var() float SelfHealMultiplier;
 var float LinkMultiplier;  // linkers increase factor
 var config int VehicleHealScore; // how much occupied vehicle healing = 1pt player score
 var int LastLinksSent;  // link count last relayed to LockedPawn's link chain
+var() bool  bLinkHealMultiplier;    // scale team healing (vehicles, nodes/cores) by linkers
+var() float LinkHealMultiplier;     // heal bonus per linker
+var() float LinkHealMultiplierCap;  // max total heal scale
 
 // ============================================================================
 // Replication
@@ -354,6 +357,8 @@ simulated event Tick(float dt)
                             SetLinkTo(None, true);
                             LinkFlyer.bLinking=true;
                             bIsHealingObjective=true;
+                            if (bLinkHealMultiplier && NumLinks > 0)
+                                AdjustedDamage*=FMin(LinkHealMultiplier*NumLinks+1, LinkHealMultiplierCap);
                             HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
                             }
                         else
@@ -386,6 +391,8 @@ simulated event Tick(float dt)
             AdjustedDamage=AltDamage * (LinkMultiplier*NumLinks+1) * Instigator.DamageScaling;
             if (Instigator.HasUDamage())
                 AdjustedDamage*=2;
+            if (bLinkHealMultiplier && NumLinks > 0)
+                AdjustedDamage*=FMin(LinkHealMultiplier*NumLinks+1, LinkHealMultiplierCap);
             //LinkedVehicle.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
             if(LinkedVehicle.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
 	     			   if (ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo) != None && !LinkedVehicle.IsVehicleEmpty())
@@ -711,6 +718,9 @@ defaultproperties
      bInitAimError=True
      SelfHealMultiplier=0.660000
      LinkMultiplier=0.0 // no link stacking
+     bLinkHealMultiplier=True // team healing (not damage or self-heal) scales with linkers
+     LinkHealMultiplier=1.0 // each linker adds 100% healing
+     LinkHealMultiplierCap=4.0
      VehicleHealScore=600
      YawBone="PlasmaGunBarrel"
      PitchBone="PlasmaGunBarrel"

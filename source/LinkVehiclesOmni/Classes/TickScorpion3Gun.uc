@@ -35,6 +35,9 @@ var float VehicleDamageMultiplier;
 var float EasterEggVehicleDamageMultiplier;
 var config int VehicleHealScore;
 var float RangeExtPerLink;
+var() bool  bLinkHealMultiplier;    // scale team healing (vehicles, nodes/cores) by linkers
+var() float LinkHealMultiplier;     // heal bonus per linker
+var() float LinkHealMultiplierCap;  // max total heal scale
 
 var		bool bDoHit;
 var()	bool bFeedbackDeath;
@@ -395,6 +398,8 @@ simulated function ClientStartFire(Controller C, bool bWasAltFire)
 													if ( HealObjective != None && HealObjective.TeamLink(Instigator.GetTeamNum()) ) 	{
 															SetLinkTo(None);
 															bIsHealingObjective = true;
+															if (bLinkHealMultiplier && MyTickScorpion.Links > 0)
+																AdjustedDamage *= FMin(LinkHealMultiplier * MyTickScorpion.Links + 1, LinkHealMultiplierCap);
 															HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
 								//if (!HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
 									//LinkGun.ConsumeAmmo(ThisModeNum, -AmmoPerFire);
@@ -418,6 +423,8 @@ simulated function ClientStartFire(Controller C, bool bWasAltFire)
 			if ( LinkedVehicle != None && bDoHit )
 			{
 				AdjustedDamage = AdjustLinkDamage( NumLinkers, Other, Damage );
+				if (bLinkHealMultiplier && MyTickScorpion.Links > 0)
+					AdjustedDamage *= FMin(LinkHealMultiplier * MyTickScorpion.Links + 1, LinkHealMultiplierCap);
 			  if(LinkedVehicle.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
 	     	   if (ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo) != None && !LinkedVehicle.IsVehicleEmpty())
                ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo).AddHealBonus(FMin((AdjustedDamage * LinkedVehicle.LinkHealMult) / VehicleHealScore, LInkedVehicle.HealthMax - LinkedVehicle.Health)); 
@@ -832,6 +839,9 @@ defaultproperties
 		 EasterEggVehicleDamageMultiplier = 3.0 // special mult for certain vehicles.
      VehicleHealScore = 250
      RangeExtPerLink = 500
+     bLinkHealMultiplier=True // team healing (not damage or self-heal) scales with linkers
+     LinkHealMultiplier=1.0 // each linker adds 100% healing
+     LinkHealMultiplierCap=4.0
      //AltFire
      AltFireInterval=1.0000
      AltFireSoundClass=Sound'ONSVehicleSounds-S.LaserSounds.Laser17'
