@@ -746,7 +746,7 @@ defaultproperties
      VehicleDamageMult=1.50000
      LinkMultiplier = 0.00000 // No Link Stacking. 12/2024 pooty.
      LinkMultiplierCap = 3.0
-     bLinkHealMultiplier=True // team healing (not damage or self-heal) scales with linkers
+     bLinkHealMultiplier=False // team healing (not damage or self-heal) scales with linkers
      LinkHealMultiplier=1.0 // each linker adds 100% healing
      LinkHealMultiplierCap=4.0
      bInitAimError=True

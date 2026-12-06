@@ -31,6 +31,7 @@ function Projectile SpawnProjectile(class<Projectile> ProjClass, bool bAltFire)
 
 defaultproperties
 {
+    ProjectileClass=Class'CSNephthys.CSNephthysPointSingularity'
     AltFireProjectileClass=Class'CSNephthys.CSNephthysGravityVortex'
     RedSkin=Texture'CSNephthys.NephthysRed'
     BlueSkin=Texture'CSNephthys.NephthysBlue'

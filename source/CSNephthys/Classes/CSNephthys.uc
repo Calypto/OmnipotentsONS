@@ -10,17 +10,17 @@ var int SpawnKillCount, MaxSpawnKills;
 function RecordDamage(actor victim, float dmg)
 {
     local xPawn player;
+    local DeathMatch DM;
+
     player = xPawn(victim);
-    if(player != None)
+    //kill
+    if(player != None && dmg >= player.Health)
     {
-        //kill
-        if(dmg >= player.Health)
+        //spawn kill (only game types with spawn protection, i.e. DeathMatch subclasses)
+        DM = DeathMatch(Level.Game);
+        if(DM != None && Level.TimeSeconds - player.SpawnTime - VortexDelay < DM.SpawnProtectionTime)
         {
-            //spawn kill
-            if(Level.TimeSeconds - player.SpawnTime - VortexDelay < DeathMatch(Level.Game).SpawnProtectionTime)
-            {
-                SpawnKillCount++;
-            }
+            SpawnKillCount++;
         }
     }
 }

@@ -1,18 +1,28 @@
 
 class CSNephthysGravityVortex extends NephthysGravityVortex;
 
+// Physics modes Attract affects: one bit per EPhysics value (same set as NephthysPointSingularity)
+const ATTRACT_PHYSICS_MODES = 0xEA5E;
+
 var CSNephthys OwnerVehicle;
 
-function bool ShouldSuckActor(Actor Other)
+// simulated: ProcessTouch calls this on clients too (touch explosion effect)
+simulated function bool ShouldSuckActor(Actor Other)
 {
-    if(Instigator != None && Instigator.Controller != None)
-    {
-        if(Pawn(Other) != None)
-            return Instigator.Controller.GetTeamNum() != Pawn(Other).GetTeamNum();
+    local Pawn P;
 
-        if(Vehicle(Other) != None)
-            return Instigator.Controller.GetTeamNum() != Pawn(Other).GetTeamNum();
-    }
+    // covers vehicles too: Vehicle extends Pawn
+    P = Pawn(Other);
+    if(P == None || Instigator == None)
+        return true;
+
+    if(Instigator.Controller != None)
+        return Instigator.Controller.GetTeamNum() != P.GetTeamNum();
+
+    // Clients don't get other players' controllers, but Instigator (Projectile.bReplicateInstigator)
+    // and its team (Vehicle.Team) are replicated. The server keeps the old no-controller rule.
+    if(Role < ROLE_Authority)
+        return Instigator.GetTeamNum() != P.GetTeamNum();
 
     return true;
 }
@@ -38,78 +48,90 @@ simulated function ProcessTouch(Actor Other, Vector HitLocation)
 	}
 }
 
+/**
+Attract nearby actors. Same effect as NephthysPointSingularity.Attract, plus the
+team filter: pawns on the instigator's team are left alone.
+*/
 simulated function Attract(float DeltaTime, float RadiusScale, float StrengthScale)
 {
-	//const WantedPhysicsModes = 0xEA5E; // each bit stands for a physics mode to be considered
+	local int TeamNum;
+
+	TeamNum = -1; // no team filter
+	if (Instigator != None && Instigator.Controller != None)
+		TeamNum = Instigator.Controller.GetTeamNum();
+
+	AttractActors(self, DeltaTime, AttractionRadius * RadiusScale, AttractionStrength * StrengthScale, TeamNum);
+}
+
+/**
+Shared attraction loop for the Dark Nephthys singularity and vortex.
+
+The collision octree does the radius search in C++ (CollidingActors). Only colliding actors
+are found: on clients, non-colliding effects such as gibs are not pulled in.
+At these radii most of what the octree returns is static geometry (static meshes, volumes)
+with PHYS_None, so that is rejected first with the fewest tokens, and the per-actor work is
+inlined (no script call per attracted actor).
+
+TeamNum: pawns whose GetTeamNum() equals it are skipped, -1 disables the check.
+*/
+simulated static final function AttractActors(NephthysPointSingularity S, float DeltaTime, float Radius, float Strength, int TeamNum)
+{
 	local Actor A;
 	local Pawn P;
-	local float actualAttractRadius, actualAttractStrength, dist;
-	local vector dir, attraction;
+	local vector SLoc, Dir, Attraction;
+	local float Dist;
 
-	actualAttractRadius = AttractionRadius * RadiusScale;
-	actualAttractStrength = AttractionStrength * StrengthScale;
+	SLoc = S.Location;
 
-	foreach DynamicActors(class'Actor', A)
+	foreach S.CollidingActors(class'Actor', A, Radius, SLoc)
 	{
-		if (A.Role != ROLE_Authority && !A.bNetTemporary || A.Location == Location || (1 << A.Physics & WantedPhysicsModes) == 0)
+		if (A.Physics == PHYS_None)
 			continue;
 
-		dir = Location - A.Location;
-		dist = VSize(dir);
-		dir /= dist;
-
-		if (dist > actualAttractRadius)
+		// physics mode filter; the Role test only rejects anything on clients (replicated actors are simulated there)
+		if ((1 << A.Physics & ATTRACT_PHYSICS_MODES) == 0 || A.Location == SLoc || A.Role != ROLE_Authority && !A.bNetTemporary)
 			continue;
 
-		attraction = dir * (actualAttractStrength * Square(1 - dist / actualAttractRadius));
+		Dir = SLoc - A.Location;
+		Dist = VSize(Dir);
+		if (Dist > Radius)
+			continue;
 
 		P = Pawn(A);
+		if (P != None && TeamNum >= 0 && P.GetTeamNum() == TeamNum)
+			continue;
 
-        if(Instigator != None && Instigator.Controller != None && P != None && Instigator.Controller.GetTeamNum() == P.GetTeamNum())
-            continue;
+		// normalize Dir and scale it in one multiply
+		Attraction = Dir * (Strength * Square(1 - Dist / Radius) / Dist);
 
 		if (P != None)
 		{
-			if (P.Physics == PHYS_Ladder && P.OnLadder != None)
+			if (P.Physics == PHYS_Walking)
 			{
-				if (vector(P.OnLadder.WallDir) dot attraction < -100)
+				if (P.PhysicsVolume.Gravity dot Attraction < -100)
 					P.SetPhysics(PHYS_Falling);
 			}
-			else if (P.Physics == PHYS_Walking)
+			else if (P.Physics == PHYS_Ladder)
 			{
-				if (P.PhysicsVolume.Gravity dot attraction < -100)
+				if (P.OnLadder != None && vector(P.OnLadder.WallDir) dot Attraction < -100)
 					P.SetPhysics(PHYS_Falling);
 			}
 			else if (P.Physics == PHYS_Spider)
 			{
-				// probably not a good idea as I have no idea what people use spider physics for
-				if (P.Floor dot attraction > 1000)
+				if (P.Floor dot Attraction > 1000)
 					P.SetPhysics(PHYS_Falling);
 			}
-			if (P == None)
-				continue;
 		}
 
-		// check this, in case physics change
+		// check this after the pawn part, in case physics changed
 		if (A.Physics == PHYS_Karma || A.Physics == PHYS_KarmaRagdoll)
-		{
-			A.KAddImpulse(DeltaTime * 10 * Sqrt(A.KGetMass()) * attraction, vect(0,0,0));
-		}
-		else if (Pawn(A) != None)
-		{
-			A.Velocity += DeltaTime * attraction / Sqrt(A.Mass);
-		}
-		else if (NephthysPointSingularity(A) != None && dist < 3 * (CollisionRadius + A.CollisionRadius))
-		{
-			A.Velocity -= DeltaTime * attraction / Sqrt(A.Mass);
-		}
+			A.KAddImpulse(DeltaTime * 10 * Sqrt(A.KGetMass()) * Attraction, vect(0,0,0));
+		else if (P == None && NephthysPointSingularity(A) != None && Dist < 3 * (S.CollisionRadius + A.CollisionRadius))
+			A.Velocity -= DeltaTime * Attraction / Sqrt(A.Mass);
 		else
-		{
-			A.Velocity += DeltaTime * attraction / Sqrt(A.Mass);
-		}
+			A.Velocity += DeltaTime * Attraction / Sqrt(A.Mass);
 	}
 }
-
 
 function DischargeLightningAt(Actor Target, float DamageAmount)
 {
