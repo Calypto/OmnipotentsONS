@@ -117,7 +117,7 @@ defaultproperties
      RedSkin=Texture'KingHound_TEX.KingHellHoundRed'
      BlueSkin=Texture'KingHound_TEX.KingHellHoundBlue'
      FireInterval=0.18000
-     FireSoundClass=Sound'WeaponSounds.Misc.instagib_rifleshot'
+     FireSoundClass=Sound'GorzWheels_Sounds.KingHellHound.KingHellHoundRearGun'
      FireForce="Laser01"
      DamageType=Class'CSKingHellHound.KingHellHoundBeams'
      DamageMin=20
