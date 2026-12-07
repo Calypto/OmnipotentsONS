@@ -13,6 +13,17 @@ class ONSSpecialLinkBeamBaseCatcher extends ONSSpecialLinkBeamCatcher notplaceab
 /** Server-side typed reference to the owning node, for damage forwarding. */
 var ONSPowerNodeSpecial SpecialNode;
 
+/**
+Mesh-space centre of the stock node base mesh (PowerNodeBaseSM bounding box).
+The catcher grows around this point, so every face of the base moves outward.
+Growing around the node's PrePivot doesn't work: it lies about 12 mesh units above
+the flat top of the base, so scaling would push the catcher's top face below the node's.
+*/
+var vector BaseMeshCenter;
+
+/** Mesh-space enlargement of the catcher relative to the node's mesh. */
+var vector CatcherScale;
+
 
 /**
 Copy the node's shape. Location and CollisionRadius/Height must equal the
@@ -20,12 +31,33 @@ node's, so splash damage hits both identically and the node can drop the duplica
 */
 simulated function MatchNode()
 {
+	local vector Center, Offset, Scale3D;
+
+	if (PowerNode.StaticMesh == class'ONSPowerNode'.default.StaticMesh)
+		Center = BaseMeshCenter;
+	else
+		Center = PowerNode.PrePivot; // unknown mesh: grow around the actor location
+
+	// world = Location + Rotation * Scale * (MeshPoint - PrePivot), so this
+	// PrePivot scales the mesh by CatcherScale around Center
+	Offset = PowerNode.PrePivot - Center;
+	Offset.X /= CatcherScale.X;
+	Offset.Y /= CatcherScale.Y;
+	Offset.Z /= CatcherScale.Z;
+	PrePivot = Center + Offset;
+
+	Scale3D = PowerNode.DrawScale3D;
 	SetStaticMesh(PowerNode.StaticMesh);
-	PrePivot = PowerNode.PrePivot;
-	SetDrawScale3D(PowerNode.DrawScale3D);
-	SetDrawScale(PowerNode.DrawScale * 1.02);
+	SetDrawScale3D(Scale3D * CatcherScale);
+	SetDrawScale(PowerNode.DrawScale);
 	SurfaceType = PowerNode.SurfaceType;
 	SetCollisionSize(PowerNode.CollisionRadius, PowerNode.CollisionHeight);
+
+	// Link guns aim a locked beam at Location + 0.5 * BaseEyeHeight (beam effect: EyeHeight).
+	// The node's Location is above the base, so move that point down into the base's centre.
+	Offset = ((Center - PowerNode.PrePivot) * Scale3D * PowerNode.DrawScale) >> PowerNode.Rotation;
+	BaseEyeHeight = 2 * Offset.Z;
+	EyeHeight = BaseEyeHeight;
 }
 
 
@@ -60,6 +92,8 @@ function TakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Mo
 
 defaultproperties
 {
+     BaseMeshCenter=(Z=7.438250)
+     CatcherScale=(X=1.020000,Y=1.020000,Z=1.100000)
      DrawType=DT_StaticMesh
      bHidden=True
      bAlwaysRelevant=True

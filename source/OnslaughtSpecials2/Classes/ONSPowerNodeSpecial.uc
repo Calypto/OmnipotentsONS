@@ -122,15 +122,21 @@ var bool bInitializing, bResetting;
 var ONSSpecialLinkBeamCatcher SphereCatcher;
 var ONSSpecialLinkBeamBaseCatcher BaseCatcher;
 
-// Splash damage hits both the node and its base catcher with identical
-// parameters in the same tick. The last call is remembered here so the
-// identical call arriving through the other route can be dropped.
+// Damage can reach the node directly and through its base catcher.
+// Splash (HurtRadius) hits both with identical parameters in the same tick: the
+// last call is remembered so the identical call through the other route is dropped.
 var float SplashCheckTime;
 var int SplashCheckDamage;
 var Pawn SplashCheckInstigator;
 var class<DamageType> SplashCheckDamageType;
 var vector SplashCheckHitLocation;
 var bool bSplashCheckFromCatcher, bCatcherDamage;
+// Last direct (non-splash) hit. Like stock nodes, which are excluded from the
+// splash of a projectile that hits them directly, splash from the same
+// instigator and damage type in the same tick is then dropped.
+var float DirectHitTime;
+var Pawn DirectHitInstigator;
+var class<DamageType> DirectHitDamageType;
 var ONSSpecialHudOverlay HudOverlay;
 var ONSSpecialPowerLinkUpdater LinkUpdater;
 
@@ -254,7 +260,8 @@ simulated event PostBeginPlay()
 		SphereCatcher = EnergySphere.Spawn(class'ONSSpecialLinkBeamCatcher', Self);
 		SphereCatcher.SetCollisionSize(EnergySphere.CollisionRadius, EnergySphere.CollisionHeight);
 	}
-	if (bCatchLinkBeamEndOnBase && Role == ROLE_Authority)
+	// Super(ONSPowerCore).PostBeginPlay() may already have called Reset(), which spawns it
+	if (bCatchLinkBeamEndOnBase && BaseCatcher == None && Role == ROLE_Authority)
 		SpawnBaseCatcher();
 }
 
@@ -271,21 +278,48 @@ function SpawnBaseCatcher()
 
 
 /**
-Damage from the base catcher. Dropped if it duplicates the node's own last call.
+Whether damage arriving through the node itself (bFromCatcher=False) or through
+its base catcher must be dropped, because the same hit already counted.
 */
-function CatcherTakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Momentum, class<DamageType> DamageType)
+final function bool IsDuplicateDamage(bool bFromCatcher, int Damage, Pawn InstigatedBy, vector HitLocation, class<DamageType> DamageType)
 {
-	if (SplashCheckTime == Level.TimeSeconds && !bSplashCheckFromCatcher && SplashCheckHitLocation == HitLocation
+	local float Now, Dist;
+
+	Now = Level.TimeSeconds;
+
+	// the identical splash call already arrived through the other route
+	if (SplashCheckTime == Now && bSplashCheckFromCatcher != bFromCatcher && SplashCheckHitLocation == HitLocation
 		&& SplashCheckDamage == Damage && SplashCheckDamageType == DamageType && SplashCheckInstigator == InstigatedBy) {
 		SplashCheckTime = -1;
-		return;
+		return true;
 	}
-	SplashCheckTime         = Level.TimeSeconds;
+	SplashCheckTime         = Now;
 	SplashCheckDamage       = Damage;
 	SplashCheckInstigator   = InstigatedBy;
 	SplashCheckDamageType   = DamageType;
 	SplashCheckHitLocation  = HitLocation;
-	bSplashCheckFromCatcher = True;
+	bSplashCheckFromCatcher = bFromCatcher;
+
+	// HurtRadius passes Location - 0.5 * (CollisionHeight + CollisionRadius) * Dir,
+	// which the node and its catcher share, so splash is recognized by that distance
+	Dist = VSize(HitLocation - Location) - 0.5 * (CollisionHeight + CollisionRadius);
+	if (Dist < 0.05 && Dist > -0.05)
+		return DirectHitTime == Now && DirectHitDamageType == DamageType && DirectHitInstigator == InstigatedBy;
+
+	DirectHitTime       = Now;
+	DirectHitInstigator = InstigatedBy;
+	DirectHitDamageType = DamageType;
+	return false;
+}
+
+
+/**
+Damage from the base catcher.
+*/
+function CatcherTakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Momentum, class<DamageType> DamageType)
+{
+	if (IsDuplicateDamage(True, Damage, InstigatedBy, HitLocation, DamageType))
+		return;
 
 	bCatcherDamage = True;
 	TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
@@ -294,23 +328,13 @@ function CatcherTakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, ve
 
 
 /**
-Drop damage that duplicates the base catcher's last call.
+Drop damage that already counted through the base catcher.
 */
 function TakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Momentum, class<DamageType> DamageType)
 {
-	if (BaseCatcher != None && !bCatcherDamage) {
-		if (SplashCheckTime == Level.TimeSeconds && bSplashCheckFromCatcher && SplashCheckHitLocation == HitLocation
-			&& SplashCheckDamage == Damage && SplashCheckDamageType == DamageType && SplashCheckInstigator == InstigatedBy) {
-			SplashCheckTime = -1;
-			return;
-		}
-		SplashCheckTime         = Level.TimeSeconds;
-		SplashCheckDamage       = Damage;
-		SplashCheckInstigator   = InstigatedBy;
-		SplashCheckDamageType   = DamageType;
-		SplashCheckHitLocation  = HitLocation;
-		bSplashCheckFromCatcher = False;
-	}
+	if (BaseCatcher != None && !bCatcherDamage && IsDuplicateDamage(False, Damage, InstigatedBy, HitLocation, DamageType))
+		return;
+
 	Super.TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
 }
 
