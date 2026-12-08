@@ -12,6 +12,7 @@ class LinkBadger extends MyBadger;
 // Consts
 // ============================================================================
 const LINK_DECAY_TIME = 0.250000;			// How long after the last teammate heal we keep counting linkers
+const LINK_RECOUNT_TIME = 0.100000;			// Recount linkers at most this often; each count scans every link beam
 
 // ============================================================================
 // Properties
@@ -25,12 +26,15 @@ var() array<Material> LinkSkin_Gold, LinkSkin_Green, LinkSkin_Red, LinkSkin_Blue
 // ============================================================================
 
 var float LastLinkedTime;					// Last time a teammate's link beam healed us
+var float NextLinkCount;					// When ResetLinks next recounts
 var int Links;
 var bool bLinking;							// True if we're linking a vehicle/node/player
 var bool bBotHealing;
 var bool bBeaming;							// True if utilizing alt-fire
 
 var LinkAttachment.ELinkColor OldLinkColor;
+var byte LinkColorTeam;						// Team and weapon count the link skins were last set for
+var int LinkColorWeapons;
 
 var LinkBeamEffect Beam;
 
@@ -65,18 +69,20 @@ simulated function UpdateLinkColor( LinkAttachment.ELinkColor Color )
 {
 	local int i;
 
-	// Don't waste cycles continually switching out for the same skin
-	if (Color != OldLinkColor)
+	// Skins only change with the color, the team, or a weapon a client registers late
+	if (Color == OldLinkColor && Team == LinkColorTeam && Weapons.Length == LinkColorWeapons)
+		return;
+	LinkColorTeam = Team;
+	LinkColorWeapons = Weapons.Length;
+
+	switch ( Color )
 	{
-		switch ( Color )
-		{
-			case LC_Gold	:	Skins[0] = LinkSkin_Gold[Team];		break;
-			case LC_Green	:	Skins[0] = LinkSkin_Green[Team];	break;
-			case LC_Red		: 	Skins[0] = LinkSkin_Red[Team];		break;
-			case LC_Blue	: 	Skins[0] = LinkSkin_Blue[Team];		break;
-		}
-		OldLinkColor = Color;
+		case LC_Gold	:	Skins[0] = LinkSkin_Gold[Team];		break;
+		case LC_Green	:	Skins[0] = LinkSkin_Green[Team];	break;
+		case LC_Red		: 	Skins[0] = LinkSkin_Red[Team];		break;
+		case LC_Blue	: 	Skins[0] = LinkSkin_Blue[Team];		break;
 	}
+	OldLinkColor = Color;
 
 	// Update weapon colors too
 	for (i = 0; i < Weapons.Length; i++)
@@ -139,7 +145,12 @@ function bool HealDamage(int Amount, Controller Healer, class<DamageType> Damage
         return false;
 
     if (Healer != Controller && TeamLink(Healer.GetTeamNum()))
+    {
+        // Count a new linker on the next tick instead of waiting out the recount interval
+        if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
+            NextLinkCount = 0;
         LastLinkedTime = Level.TimeSeconds;
+    }
 
     return super.HealDamage(Amount, Healer, DamageType);
 }
@@ -159,6 +170,8 @@ function int GetLinks()
 // ============================================================================
 function ResetLinks()
 {
+    NextLinkCount = Level.TimeSeconds + LINK_RECOUNT_TIME;
+
     if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
     {
         Links = 0;
@@ -259,7 +272,7 @@ simulated event Tick(float DT)
 	if (bBotHealing)
 		AltFire();
 
-	if (Role == ROLE_Authority)
+	if (Role == ROLE_Authority && Level.TimeSeconds >= NextLinkCount)
 		ResetLinks();
 	//else
 	//	log(Level.TimeSeconds@Self@"Beam Effect:"@Beam,'KDebug');
@@ -267,17 +280,21 @@ simulated event Tick(float DT)
 	//log(self@"tick links"@links,'KDebug');
 
 	//log(Level.TimeSeconds@Self@"TICK -- Linking"@bLinking,'KDebug');
-	// When linked, always show gold link panels
-	if (Links > 0)
-		UpdateLinkColor(LC_Gold);
-	// If linking a vehicle/player/node, show team-colored link panels
-	else if (bLinking && Team == 0)
-		UpdateLinkColor(LC_Red);
-	else if (bLinking && Team == 1)
-		UpdateLinkColor(LC_Blue);
-	// Show regular green link panels
-	else
-		UpdateLinkColor(LC_Green);
+	// Link panel skins are cosmetic, so a dedicated server skips them
+	if (Level.NetMode != NM_DedicatedServer)
+	{
+		// When linked, always show gold link panels
+		if (Links > 0)
+			UpdateLinkColor(LC_Gold);
+		// If linking a vehicle/player/node, show team-colored link panels
+		else if (bLinking && Team == 0)
+			UpdateLinkColor(LC_Red);
+		else if (bLinking && Team == 1)
+			UpdateLinkColor(LC_Blue);
+		// Show regular green link panels
+		else
+			UpdateLinkColor(LC_Green);
+	}
 
 	if (Controller == None)
 	{

@@ -34,7 +34,16 @@ simulated function bool TeamLink(int TeamNum)
 
 function TakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Momentum, class<DamageType> DamageType)
 {
-	if (PowerNode != None)
+	local ONSPowerNodeSpecial Node;
+
+	Node = ONSPowerNodeSpecial(PowerNode);
+	if (Node != None) {
+		// sphere damage adds to base damage, as on stock nodes
+		Node.bSkipDuplicateCheck = True;
+		Node.TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
+		Node.bSkipDuplicateCheck = False;
+	}
+	else if (PowerNode != None)
 		PowerNode.TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
 }
 

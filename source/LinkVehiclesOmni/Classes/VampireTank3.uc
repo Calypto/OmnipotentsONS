@@ -21,6 +21,7 @@ class VampireTank3 extends ONSHoverTank;
 // Consts
 // ============================================================================
 const LINK_DECAY_TIME = 0.250000;			// How long after the last teammate heal we keep counting linkers
+const LINK_RECOUNT_TIME = 0.100000;			// Recount linkers at most this often; each count scans every link beam
 const AI_HEAL_SEARCH = 4096.000000;			// Radius for bots to search for damaged actors while driving
 
 // ============================================================================
@@ -35,6 +36,7 @@ var() array<Material> LinkSkin_Gold, LinkSkin_Green, LinkSkin_Red, LinkSkin_Blue
 // ============================================================================
 
 var float LastLinkedTime;					// Last time a teammate's link beam healed us
+var float NextLinkCount;					// When ResetLinks next recounts
 var int Links;
 var bool bLinking;							// True if we're linking a vehicle/node/player
 var bool bBotHealing;
@@ -132,7 +134,12 @@ function bool HealDamage(int Amount, Controller Healer, class<DamageType> Damage
         return false;
 
     if (Healer != Controller && TeamLink(Healer.GetTeamNum()))
+    {
+        // Count a new linker on the next tick instead of waiting out the recount interval
+        if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
+            NextLinkCount = 0;
         LastLinkedTime = Level.TimeSeconds;
+    }
 
     return super.HealDamage(Amount, Healer, DamageType);
 }
@@ -152,6 +159,8 @@ function int GetLinks()
 // ============================================================================
 function ResetLinks()
 {
+    NextLinkCount = Level.TimeSeconds + LINK_RECOUNT_TIME;
+
     if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
     {
         Links = 0;
@@ -230,7 +239,7 @@ simulated event Tick(float DT)
 	if (bBotHealing)
 		AltFire();
 
-	if (Role == ROLE_Authority)
+	if (Role == ROLE_Authority && Level.TimeSeconds >= NextLinkCount)
 		ResetLinks();
 	//else
 	//	log(Level.TimeSeconds@Self@"Beam Effect:"@Beam,'KDebug');
@@ -238,17 +247,21 @@ simulated event Tick(float DT)
 	//log(self@"tick links"@links,'KDebug');
 
 	//log(Level.TimeSeconds@Self@"TICK -- Linking"@bLinking,'KDebug');
-	// When linked, always show gold link panels
-	if (Links > 0)
-		UpdateLinkColor(LC_Gold);
-	// If linking a vehicle/player/node, show team-colored link panels
-	else if (bLinking && Team == 0)
-		UpdateLinkColor(LC_Red);
-	else if (bLinking && Team == 1)
-		UpdateLinkColor(LC_Blue);
-	// Show regular green link panels
-	else
-		UpdateLinkColor(LC_Green);
+	// Link panel skins are cosmetic, so a dedicated server skips them
+	if (Level.NetMode != NM_DedicatedServer)
+	{
+		// When linked, always show gold link panels
+		if (Links > 0)
+			UpdateLinkColor(LC_Gold);
+		// If linking a vehicle/player/node, show team-colored link panels
+		else if (bLinking && Team == 0)
+			UpdateLinkColor(LC_Red);
+		else if (bLinking && Team == 1)
+			UpdateLinkColor(LC_Blue);
+		// Show regular green link panels
+		else
+			UpdateLinkColor(LC_Green);
+	}
 
 }
 

@@ -15,6 +15,7 @@ class ONSLinkFlyer extends ONSAttackCraft;
 // Consts
 // ============================================================================
 const LINK_DECAY_TIME=0.25;             // How long after the last teammate heal we keep counting linkers
+const LINK_RECOUNT_TIME=0.1;           // Recount linkers at most this often; each count scans every link beam
 const AI_HEAL_SEARCH=4096.0;            // Radius for bots to search for damaged actors while driving
 
 // ============================================================================
@@ -26,6 +27,7 @@ var() array<Material> LinkSkin_Gold, LinkSkin_Green, LinkSkin_Red, LinkSkin_Blue
 // Internal vars
 // ============================================================================
 var float LastLinkedTime;               // Last time a teammate's link beam healed us
+var float NextLinkCount;                // When ResetLinks next recounts
 var int Links;
 var bool bLinking;                      // True if we're linking a vehicle/node/player
 var bool bBeaming;                      // True if utilizing alt-fire
@@ -114,7 +116,12 @@ function bool HealDamage(int Amount, Controller Healer, class<DamageType> Damage
         return false;
 
     if (Healer != Controller && TeamLink(Healer.GetTeamNum()))
+    {
+        // Count a new linker on the next tick instead of waiting out the recount interval
+        if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
+            NextLinkCount = 0;
         LastLinkedTime = Level.TimeSeconds;
+    }
 
     return super.HealDamage(Amount, Healer, DamageType);
 }
@@ -135,6 +142,8 @@ function int GetLinks()
 
 function ResetLinks()
 {
+    NextLinkCount = Level.TimeSeconds + LINK_RECOUNT_TIME;
+
     if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
     {
         Links = 0;
@@ -257,7 +266,7 @@ simulated event Tick(float DT)
     //if (bBotHealing)
     //    AltFire();
 
-    if (Role==ROLE_Authority)
+    if (Role==ROLE_Authority && Level.TimeSeconds>=NextLinkCount)
         ResetLinks();
 
 	if (Controller == None)

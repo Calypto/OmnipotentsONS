@@ -130,7 +130,11 @@ var int SplashCheckDamage;
 var Pawn SplashCheckInstigator;
 var class<DamageType> SplashCheckDamageType;
 var vector SplashCheckHitLocation;
-var bool bSplashCheckFromCatcher, bCatcherDamage;
+var bool bSplashCheckFromCatcher;
+// Set around TakeDamage calls that must skip IsDuplicateDamage: damage already checked
+// by CatcherTakeDamage, and damage to the energy sphere, which stock nodes take on top
+// of the base's, so it must neither be dropped nor drop base damage.
+var bool bSkipDuplicateCheck;
 // Last direct (non-splash) hit. Like stock nodes, which are excluded from the
 // splash of a projectile that hits them directly, splash from the same
 // instigator and damage type in the same tick is then dropped.
@@ -321,9 +325,9 @@ function CatcherTakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, ve
 	if (IsDuplicateDamage(True, Damage, InstigatedBy, HitLocation, DamageType))
 		return;
 
-	bCatcherDamage = True;
+	bSkipDuplicateCheck = True;
 	TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);
-	bCatcherDamage = False;
+	bSkipDuplicateCheck = False;
 }
 
 
@@ -332,7 +336,7 @@ Drop damage that already counted through the base catcher.
 */
 function TakeDamage(int Damage, Pawn InstigatedBy, vector HitLocation, vector Momentum, class<DamageType> DamageType)
 {
-	if (BaseCatcher != None && !bCatcherDamage && IsDuplicateDamage(False, Damage, InstigatedBy, HitLocation, DamageType))
+	if (BaseCatcher != None && !bSkipDuplicateCheck && IsDuplicateDamage(False, Damage, InstigatedBy, HitLocation, DamageType))
 		return;
 
 	Super.TakeDamage(Damage, InstigatedBy, HitLocation, Momentum, DamageType);

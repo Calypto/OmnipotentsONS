@@ -8,22 +8,15 @@ class Bastion extends ONSWheeledCraft
 // TEST Linking.
 
 // ============================================================================
-// Structs
-// ============================================================================
-struct LinkerStruct {
-	var Controller LinkingController;
-	var int NumLinks;
-	var float LastLinkTime;
-};
-
-var array<LinkerStruct> Linkers;			// For keeping track of links
-var int Links;
-
-// ============================================================================
 // Consts
 // ============================================================================
-const LINK_DECAY_TIME = 0.250000;			// Time to remove a linker from the linker list
+const LINK_DECAY_TIME = 0.250000;			// How long after the last teammate heal we keep counting linkers
+const LINK_RECOUNT_TIME = 0.100000;			// Recount linkers at most this often; each count scans every link beam
 const AI_HEAL_SEARCH = 4096.000000;			// Radius for bots to search for damaged actors while driving
+
+var float LastLinkedTime;					// Last time a teammate's link beam healed us
+var float NextLinkCount;					// When ResetLinks next recounts
+var int Links;
 
 
 replication
@@ -179,44 +172,20 @@ event TakeDamage(int Damage, Pawn EventInstigator, vector HitLocation, vector Mo
 
 // ============================================================================
 // HealDamage
-// When someone links the tank, record it and add it to the Linkers
-// After a certain time period passes, remove that linker if they aren't linking anymore
+// Teammates' link beams heal us every fire interval, so a recent heal means
+// someone is linking us and ResetLinks has something to count
 // ============================================================================
 function bool HealDamage(int Amount, Controller Healer, class<DamageType> DamageType)
 {
-	local int i;
-	local bool bFound;
-	
 	if (Healer == None || Healer.bDeleteMe)
 		return false;
 
-	// If allied teammate, possibly add them to a link list
-	if (TeamLink(Healer.GetTeamNum()))
+	if (Healer != Controller && TeamLink(Healer.GetTeamNum()))
 	{
-		for (i = 0; i < Linkers.Length; i++)
-		{
-			if (Linkers[i].LinkingController != None && Linkers[i].LinkingController == Healer)
-			{
-				bFound = true;
-				Linkers[i].LastLinkTime = Level.TimeSeconds;
-				// If other players are linking that pawn, record it
-				if ( (Linkers[i].LinkingController.Pawn != None) && (Linkers[i].LinkingController.Pawn.Weapon != None) && (LinkGun(Linkers[i].LinkingController.Pawn.Weapon) != None) )
-					Linkers[i].NumLinks = LinkGun(Linkers[i].LinkingController.Pawn.Weapon).Links;
-				else
-					Linkers[i].NumLinks = 0;
-			}
-		}
-		if (!bFound)
-		{
-			Linkers.Insert(0,1);
-			Linkers[0].LinkingController = Healer;
-			Linkers[0].LastLinkTime = Level.TimeSeconds;
-			// If other players are linking that pawn, record it
-			if ( (Linkers[i].LinkingController.Pawn != None) && (Linkers[i].LinkingController.Pawn.Weapon != None) && (LinkGun(Linkers[i].LinkingController.Pawn.Weapon) != None) )
-				Linkers[0].NumLinks = LinkGun(Linkers[0].LinkingController.Pawn.Weapon).Links;
-			else
-				Linkers[0].NumLinks = 0;
-		}
+		// Count a new linker on the next tick instead of waiting out the recount interval
+		if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
+			NextLinkCount = 0;
+		LastLinkedTime = Level.TimeSeconds;
 	}
 
 	return super.HealDamage(Amount, Healer, DamageType);
@@ -235,43 +204,97 @@ function int GetLinks()
 
 // ============================================================================
 // ResetLinks
-// Reset our linkers, called if Links < 0 or during tick
+// Recount our linkers from the live link beams, called during tick
 // ============================================================================
 function ResetLinks()
 {
-	local int i;
-	local int NewLinks;
+	NextLinkCount = Level.TimeSeconds + LINK_RECOUNT_TIME;
 
-	i = 0;
-	NewLinks = 0;
-	while (i < Linkers.Length)
+	if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
+		Links = 0;
+	else
+		Links = CountLinkers();
+}
+
+// ============================================================================
+// CountLinkers
+// Same counting as LinkVehiclesOmni.LinkChain.CountLinkers, copied so this
+// package stays independent. Returns how many distinct pawns beam into us,
+// directly or through a chain of link beams; each pawn counts once, so beams
+// that loop back cannot inflate the count.
+// ============================================================================
+function int CountLinkers()
+{
+	local LinkBeamEffect B;
+	local Pawn S, D;
+	local Pawn Src[32], Dst[32], Seen[33];
+	local int NumEdges, NumSeen, Head, i;
+
+	foreach DynamicActors(class'LinkBeamEffect', B)
 	{
-		// Remove linkers when their controllers are deleted
-		// Or remove if LINK_DECAY_TIME seconds pass since they last linked the tank
-		if (Linkers[i].LinkingController == None || Level.TimeSeconds - Linkers[i].LastLinkTime > LINK_DECAY_TIME)
-			Linkers.Remove(i,1);
-		else
+		D = B.LinkedPawn;
+		if (D == None)
+			continue;
+
+		// Vehicle beams are owned by the vehicle (or passenger seat), infantry beams by the player
+		S = Pawn(B.Owner);
+		if (S == None)
+			S = B.Instigator;
+		if (S == None)
+			continue;
+		if (S.DrivenVehicle != None)
+			S = S.DrivenVehicle;
+		// We never beam ourselves; skipping our own edge keeps the walk from looping
+		if (S == self)
+			continue;
+
+		// A link onto a driver or a passenger seat counts for the vehicle itself
+		if (D.DrivenVehicle != None)
+			D = D.DrivenVehicle;
+		if (ONSWeaponPawn(D) != None && ONSWeaponPawn(D).VehicleBase != None)
+			D = ONSWeaponPawn(D).VehicleBase;
+
+		// A pawn links a single target, so another beam from the same source is the same edge
+		for (i = 0; i < NumEdges; i++)
+			if (Src[i] == S)
+				break;
+		if (i < NumEdges || NumEdges == ArrayCount(Src))
+			continue;
+
+		Src[NumEdges] = S;
+		Dst[NumEdges] = D;
+		NumEdges++;
+	}
+
+	// Walk the beams backwards from us. Each source has one edge and we have
+	// none, so every pawn is reached exactly once.
+	Seen[0] = self;
+	NumSeen = 1;
+	for (Head = 0; Head < NumSeen; Head++)
+	{
+		for (i = 0; i < NumEdges; i++)
 		{
-			NewLinks += 1 + Linkers[i].NumLinks;
-			i++;
+			if (Dst[i] == Seen[Head])
+			{
+				Seen[NumSeen] = Src[i];
+				NumSeen++;
+			}
 		}
 	}
 
-	if (Links != NewLinks)
-		Links = NewLinks;
+	return NumSeen - 1;
 }
-
 
 // ============================================================================
 // Tick
-// Remove linkers from the linker list after they stop linking
+// Recount our linkers every tick
 // ============================================================================
 simulated event Tick(float DT)
 {
   
   Super.Tick( DT );
 
-	if (Role == ROLE_Authority)
+	if (Role == ROLE_Authority && Level.TimeSeconds >= NextLinkCount)
 		ResetLinks();
 	//else
 	//	log(Level.TimeSeconds@Self@"Beam Effect:"@Beam,'KDebug');

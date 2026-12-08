@@ -10,8 +10,10 @@ var bool bLinking;
 var int Links;
 var int ExportLinks;		// Links our link target is credited with
 var float LastLinkedTime;	// Last time a teammate's link beam healed us
+var float NextLinkCount;					// When ResetLinks next recounts
 
 const LINK_DECAY_TIME = 0.250000;	// How long after the last teammate heal we keep counting linkers
+const LINK_RECOUNT_TIME = 0.100000;			// Recount linkers at most this often; each count scans every link beam
 
 
 
@@ -30,7 +32,12 @@ function bool HealDamage(int Amount, Controller Healer, class<DamageType> Damage
         return false;
 
     if (Healer != Controller && TeamLink(Healer.GetTeamNum()))
+    {
+        // Count a new linker on the next tick instead of waiting out the recount interval
+        if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
+            NextLinkCount = 0;
         LastLinkedTime = Level.TimeSeconds;
+    }
 
     return super.HealDamage(Amount, Healer, DamageType);
 }
@@ -39,13 +46,15 @@ simulated function Tick(float DeltaTime)
 {
     Super.Tick(DeltaTime);
 
-    if (Role == ROLE_Authority)
+    if (Role == ROLE_Authority && Level.TimeSeconds >= NextLinkCount)
         ResetLinks();
 }
 
 // Recount our linkers from the live link beams
 function ResetLinks()
 {
+    NextLinkCount = Level.TimeSeconds + LINK_RECOUNT_TIME;
+
     if (Level.TimeSeconds - LastLinkedTime > LINK_DECAY_TIME)
     {
         Links = 0;
