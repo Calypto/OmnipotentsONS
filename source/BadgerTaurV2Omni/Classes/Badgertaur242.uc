@@ -47,11 +47,6 @@ simulated function SpecialCalcBehindView(PlayerController PC, out actor ViewActo
 
     super.SpecialCalcBehindView(PC, ViewActor, CameraLocation, CameraRotation);
 }
-event PostBeginPlay()
-{
-	Super.PostBeginPlay();
-	spawn(class'MegabadgerUseTrigger', Self, , Location);
-}
 
 function AltFire(optional float F)
 {
@@ -119,6 +114,16 @@ if (DamageType == class'DamTypeShockCombo') {
 
   Super.TakeDamage(Damage, instigatedBy, Hitlocation, Momentum, damageType);
 	ReduceShake();
+}
+
+// Fix EntryRadius not being respected
+function bool TryToDrive(Pawn P)
+{
+    if ( AIController(P.Controller) == None
+      && VSize(P.Location - (Location + (EntryPosition >> Rotation))) > EntryRadius )
+        return false;
+
+    return Super.TryToDrive(P);
 }
 
 defaultproperties
@@ -201,7 +206,7 @@ defaultproperties
      ExitPositions(1)=(X=-360.000000,Y=-200.000000)
      ExitPositions(2)=(X=-360.000000,Y=200.000000)
      EntryPosition=(Z=-30.000000)
-     EntryRadius=500.000000
+     EntryRadius=300.000000
      FPCamPos=(X=-40.000000,Z=320.000000)
      TPCamLookat=(Z=200.000000)
      TPCamWorldOffset=(Z=200.000000)
