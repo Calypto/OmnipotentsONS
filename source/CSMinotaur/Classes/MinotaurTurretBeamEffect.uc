@@ -45,8 +45,8 @@ defaultproperties
          UseSizeScale=True
          UseRegularSizeScale=False
          AutomaticInitialSpawning=False
-         ColorScale(0)=(Color=(B=32,G=89,R=192))
-         ColorScale(1)=(RelativeTime=0.800000,Color=(B=28,G=105,R=205))
+         ColorScale(0)=(Color=(B=32,G=32,R=192))
+         ColorScale(1)=(RelativeTime=0.800000,Color=(B=128,G=128,R=255))
          ColorScale(2)=(RelativeTime=1.000000)
          MaxParticles=1
          UseRotationFrom=PTRS_Actor
@@ -74,8 +74,8 @@ defaultproperties
          UseSizeScale=True
          UseRegularSizeScale=False
          AutomaticInitialSpawning=False
-         ColorScale(0)=(Color=(B=64,G=128,R=255))
-         ColorScale(1)=(RelativeTime=0.800000,Color=(B=10,G=70,R=235))
+         ColorScale(0)=(Color=(B=64,G=64,R=255))
+         ColorScale(1)=(RelativeTime=0.800000,Color=(B=255,R=255))
          ColorScale(2)=(RelativeTime=1.000000)
          Opacity=0.800000
          MaxParticles=1
@@ -101,8 +101,8 @@ defaultproperties
          UseRegularSizeScale=False
          UniformSize=True
          AutomaticInitialSpawning=False
-         ColorScale(0)=(Color=(B=128,G=180,R=255))
-         ColorScale(1)=(RelativeTime=1.000000,Color=(B=2,G=56,R=175))
+         ColorScale(0)=(Color=(B=128,G=128,R=255))
+         ColorScale(1)=(RelativeTime=1.000000,Color=(B=64,G=64,R=255))
          MaxParticles=2
          UseRotationFrom=PTRS_Actor
          StartSpinRange=(X=(Max=1.000000))
@@ -125,8 +125,8 @@ defaultproperties
          BlendBetweenSubdivisions=True
          UseRandomSubdivision=True
          Acceleration=(Z=20.000000)
-         ColorScale(0)=(Color=(B=128,G=200,R=255))
-         ColorScale(1)=(RelativeTime=0.650000,Color=(G=30,R=182))
+         ColorScale(0)=(Color=(B=128,G=128,R=255))
+         ColorScale(1)=(RelativeTime=0.650000,Color=(G=23,R=132))
          ColorScale(2)=(RelativeTime=1.000000)
          MaxParticles=8
          StartLocationOffset=(X=16.000000)
@@ -157,8 +157,8 @@ defaultproperties
          BlendBetweenSubdivisions=True
          UseRandomSubdivision=True
          ColorScale(0)=(Color=(B=32,G=32,R=255))
-         ColorScale(1)=(RelativeTime=0.100000,Color=(B=32,G=90,R=255))
-         ColorScale(2)=(RelativeTime=0.800000,Color=(B=24,G=78,R=235))
+         ColorScale(1)=(RelativeTime=0.100000,Color=(B=32,G=32,R=255))
+         ColorScale(2)=(RelativeTime=0.800000,Color=(B=64,G=64,R=255))
          ColorScale(3)=(RelativeTime=1.000000)
          MaxParticles=3
          StartLocationOffset=(X=10.000000)

@@ -21,6 +21,6 @@ simulated function SpecialCalcBehindView(PlayerController PC, out actor ViewActo
 defaultproperties
 {
      GunClass=Class'BadgerTaurV2Omni.BadgertaurLaserTurret'
-     VehiclePositionString="in a Megabadger Laser Turret"
-     VehicleNameString="Megabadger Laser Cannon"
+     VehiclePositionString="in a Megabadger )o( Laser Turret"
+     VehicleNameString="Megabadger )o( Laser Cannon"
 }

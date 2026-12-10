@@ -77,6 +77,8 @@ state InstantFireMode
 	simulated function SpawnHitEffects(actor HitActor, vector HitLocation, vector HitNormal)
 	{
 		local MinotaurTurretBeamEffect Beam;
+		local vector BeamDir;
+		local float BeamLength;
 
 		if (Level.NetMode != NM_DedicatedServer)
 		{
@@ -86,11 +88,13 @@ state InstantFireMode
 				DualFireOffset *= -1;
 			}
 
-			Beam = Spawn(BeamEffectClass[Team],,, WeaponFireLocation, rotator(HitLocation - WeaponFireLocation));
-			BeamEmitter(Beam.Emitters[0]).BeamDistanceRange.Min = VSize(WeaponFireLocation - HitLocation);
-			BeamEmitter(Beam.Emitters[0]).BeamDistanceRange.Max = VSize(WeaponFireLocation - HitLocation);
-			BeamEmitter(Beam.Emitters[1]).BeamDistanceRange.Min = VSize(WeaponFireLocation - HitLocation);
-			BeamEmitter(Beam.Emitters[1]).BeamDistanceRange.Max = VSize(WeaponFireLocation - HitLocation);
+			BeamDir = HitLocation - WeaponFireLocation;
+			BeamLength = VSize(BeamDir);
+			Beam = Spawn(BeamEffectClass[Team],,, WeaponFireLocation, rotator(BeamDir));
+			BeamEmitter(Beam.Emitters[0]).BeamDistanceRange.Min = BeamLength;
+			BeamEmitter(Beam.Emitters[0]).BeamDistanceRange.Max = BeamLength;
+			BeamEmitter(Beam.Emitters[1]).BeamDistanceRange.Min = BeamLength;
+			BeamEmitter(Beam.Emitters[1]).BeamDistanceRange.Max = BeamLength;
 			Beam.SpawnEffects(HitLocation, HitNormal);
 		}
 	}

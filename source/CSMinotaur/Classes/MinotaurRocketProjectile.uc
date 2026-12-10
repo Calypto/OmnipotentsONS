@@ -74,7 +74,7 @@ simulated function HurtRadius(float DamageAmount, float DamageRadius, class<Dama
 {
 	local actor Victims;
 	local float damageScale, dist;
-	local vector dir;
+	local vector HitDir;
 
 	if (bHurtEntry)
 		return;
@@ -85,9 +85,9 @@ simulated function HurtRadius(float DamageAmount, float DamageRadius, class<Dama
 	{
 		if(Victims != self && Hurtwall != Victims && Victims.Role == ROLE_Authority && !Victims.IsA('FluidSurfaceInfo'))
 		{
-			dir = Victims.Location - HitLocation;
-			dist = FMax(1, VSize(dir));
-			dir = dir / dist;
+			HitDir = Victims.Location - HitLocation;
+			dist = FMax(1, VSize(HitDir));
+			HitDir = HitDir / dist;
 
 			damageScale = 1 - FMax(0, (dist - Victims.CollisionRadius) / DamageRadius);
 
@@ -97,8 +97,8 @@ simulated function HurtRadius(float DamageAmount, float DamageRadius, class<Dama
 				LastTouched = None;
 
 			Victims.TakeDamage(damageScale * DamageAmount, Instigator,
-						Victims.Location - 0.5 * (Victims.CollisionHeight + Victims.CollisionRadius) * dir,
-						(damageScale * Momentum * dir), DamageType);
+						Victims.Location - 0.5 * (Victims.CollisionHeight + Victims.CollisionRadius) * HitDir,
+						(damageScale * Momentum * HitDir), DamageType);
 
 			if (Pawn(Victims) != none && Pawn(Victims).Health > 0 && PlayerController(Pawn(Victims).Controller) != none)
 			{
@@ -117,9 +117,9 @@ simulated function HurtRadius(float DamageAmount, float DamageRadius, class<Dama
 		Victims = LastTouched;
 		LastTouched = None;
 
-		dir = Victims.Location - HitLocation;
-		dist = FMax(1, VSize(dir));
-		dir = dir / dist;
+		HitDir = Victims.Location - HitLocation;
+		dist = FMax(1, VSize(HitDir));
+		HitDir = HitDir / dist;
 
 		damageScale = FMax(Victims.CollisionRadius / (Victims.CollisionRadius + Victims.CollisionHeight),
 					1 - FMax(0, (dist - Victims.CollisionRadius) / DamageRadius));
@@ -128,8 +128,8 @@ simulated function HurtRadius(float DamageAmount, float DamageRadius, class<Dama
 			Victims.SetDelayedDamageInstigatorController(InstigatorController);
 
 		Victims.TakeDamage(damageScale * DamageAmount, Instigator,
-					Victims.Location - 0.5 * (Victims.CollisionHeight + Victims.CollisionRadius) * dir,
-					(damageScale * Momentum * dir), DamageType);
+					Victims.Location - 0.5 * (Victims.CollisionHeight + Victims.CollisionRadius) * HitDir,
+					(damageScale * Momentum * HitDir), DamageType);
 
 		if (Pawn(Victims) != none && Pawn(Victims).Health > 0 && PlayerController(Pawn(Victims).Controller) != none)
 		{

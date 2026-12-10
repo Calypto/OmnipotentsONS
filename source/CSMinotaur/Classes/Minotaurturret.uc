@@ -103,7 +103,7 @@ defaultproperties
      mTracerSpeed=15000.000000
      YawBone="Object01"
      PitchBone="Object02"
-     PitchUpLimit=70000
+     PitchUpLimit=75000
      PitchDownLimit=59500
      WeaponFireAttachmentBone="Object02"
      WeaponFireOffset=85.000000
@@ -124,8 +124,8 @@ defaultproperties
      AmbientSoundScaling=1.300000
      FireForce="minifireb"
      DamageType=Class'CSMinotaur.MinotaurTurretkill'
-     DamageMin=19
-     DamageMax=19
+     DamageMin=17
+     DamageMax=17
      TraceRange=15000.000000
      ShakeRotMag=(X=50.000000,Y=50.000000,Z=50.000000)
      ShakeRotRate=(X=10000.000000,Y=10000.000000,Z=10000.000000)

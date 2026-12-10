@@ -136,12 +136,13 @@ defaultproperties
      GearRatios(0)=-0.900000
      GearRatios(3)=1.000000
      GearRatios(4)=1.300000
+     TransRatio=0.190000
      SteerSpeed=40.000000
      StopThreshold=500.000000
      IdleRPM=1000.000000
      EngineRPMSoundRange=4000.000000
-     BrakeLightOffset(0)=(X=-116.000000,Y=-100.000000,Z=152.000000)
-     BrakeLightOffset(1)=(X=-116.000000,Y=100.000000,Z=152.000000)
+     BrakeLightOffset(0)=(X=-116.000000,Y=-100.000000,Z=62.000000)
+     BrakeLightOffset(1)=(X=-116.000000,Y=100.000000,Z=62.000000)
      bDoStuntInfo=False
      bAllowAirControl=True // Added by pooty
      DriverWeapons(0)=(WeaponClass=Class'BadgerTaurV2Omni.BadgertaurTurret',WeaponBone="TurretSpawn")
@@ -152,10 +153,12 @@ defaultproperties
      IdleSound=Sound'Minotaur_Sound.Minotaurengine'
      StartUpSound=Sound'ONSVehicleSounds-S.Tank.TankStart01'
      ShutDownSound=Sound'ONSVehicleSounds-S.Tank.TankStop01'
-     HeadlightCoronaOffset(0)=(X=162.000000,Y=-30.000000,Z=116.000000)
-     HeadlightCoronaOffset(1)=(X=162.000000,Y=30.000000,Z=116.000000)
-     HeadlightProjectorOffset=(X=260.000000,Z=30.000000)
+     HeadlightCoronaOffset(0)=(X=162.000000,Y=-30.000000,Z=26.000000)
+     HeadlightCoronaOffset(1)=(X=162.000000,Y=30.000000,Z=26.000000)
+     HeadlightProjectorOffset=(X=260.000000,Z=-60.000000)
      HeadlightProjectorScale=1.300000
+     DamagedEffectOffset=(X=55.000000,Y=-10.000000,Z=-30.000000)
+     WheelLatFrictionScale=2.700000
      Begin Object Class=SVehicleWheel Name=SVehicleWheel16
          bPoweredWheel=True
          bHandbrakeWheel=True
@@ -205,19 +208,20 @@ defaultproperties
      ExitPositions(0)=(X=-360.000000)
      ExitPositions(1)=(X=-360.000000,Y=-200.000000)
      ExitPositions(2)=(X=-360.000000,Y=200.000000)
-     EntryPosition=(Z=-30.000000)
-     EntryRadius=300.000000
-     FPCamPos=(X=-40.000000,Z=320.000000)
-     TPCamLookat=(Z=200.000000)
+     EntryPosition=(Z=-120.000000)
+     EntryRadius=400.000000
+     FPCamPos=(X=-40.000000,Z=230.000000)
+     TPCamLookat=(X=0.000000,Y=0.000000,Z=110.000000)
      TPCamWorldOffset=(Z=200.000000)
-     VehiclePositionString="in a Megabadger"
-     VehicleNameString="Megabadger 2.42"
+     VehiclePositionString="in a MegaBadger"
+     VehicleNameString="Megabadger )o(" // 2.47
      HornSounds(0)=Sound'Minotaur_Sound.Minotaurhorn'
      HealthMax=2000.000000
      Health=2000
 //     Mesh=SkeletalMesh'MoreBadgers_Anim.BadgertaurCollision'
      Mesh=SkeletalMesh'BadgerTaurV2Omni.BadgertaurCollision'
 
+   // KCOMOffset Z=-1.8: Badgertaur_Anim Origin.Z=45 at Scale 2 raises the actor origin 90uu; -1.8 KU puts the COM at ground contact (old origin)
    Begin Object Class=KarmaParamsRBFull Name=KarmaParamsRBFull2
          KInertiaTensor(0)=20.000
          KInertiaTensor(3)=200.000
@@ -239,7 +243,7 @@ defaultproperties
          bKAllowRotate=False
          
          // Additional Params to play with
-         KCOMOffset=(X=0.0,Y=0.0,Z=-1.0)
+         KCOMOffset=(X=0.0,Y=0.0,Z=-1.8)
            // Updated Regular badger Z=-1  
          StayUprightStiffness=100.000000
          StayUprightDamping=100.000000
@@ -254,5 +258,6 @@ defaultproperties
          
          
      End Object
+     KParams=KarmaParamsRBFull'BadgerTaurV2Omni.Badgertaur242.KarmaParamsRBFull2'
 
 }

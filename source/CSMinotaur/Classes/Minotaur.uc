@@ -32,7 +32,13 @@ simulated function ReduceShake()
 
 function TakeDamage(int Damage, Pawn instigatedBy, Vector Hitlocation, Vector Momentum, class<DamageType> DamageType)
 {
-   if (class'BioHandler'.static.IsBioDamage(DamageType)) Damage *= 5.0;
+   if (class'BioHandler'.static.IsBioDamage(DamageType))
+   {
+      if (DamageType.name == 'DamTypeBioBeam')
+         Damage *= 2.0;
+      else // Blob
+         Damage *= 5.0;
+   }
    
    if (DamageType.name == 'TurtleDamTypeProximityExplosion')  Damage *= 1.55;
    //if (DamageType == class'DamTypeBioGlob' || DamageType,name="DamTypeBioGlobVehicle") Damage *= 5.0;
@@ -117,13 +123,13 @@ defaultproperties
      IdleSound=Sound'CuddlyArmor_Sound.Minotaur.Minotaurengine'
      bKeyVehicle=True
      VehiclePositionString="in a Min)o(taur"
-     VehicleNameString="Min)o(taur 2.02"
+     VehicleNameString="Min)o(taur" // 2.04
      RanOverDamageType=Class'CSMinotaur.MinotaurDamTypeRoadkill'
      CrushedDamageType=Class'CSMinotaur.MinotaurDamTypePancake'
      HornSounds(0)=Sound'CuddlyArmor_Sound.Horns.Bighorn'
      HornSounds(1)=Sound'CuddlyArmor_Sound.Horns.Horn2'
-     HealthMax=2000.000000
-     Health=2000
+     HealthMax=2250.000000
+     Health=2250
      Skins(1)=Texture'Omnitaur_Tex.OmnitaurTread'
      Skins(2)=Texture'Omnitaur_Tex.OmnitaurTread'
      Begin Object Class=KarmaParamsRBFull Name=KarmaParamsRBFull8
