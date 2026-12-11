@@ -1,203 +1,175 @@
 class CSLinkNukeNodeHealer extends Actor;
 
-var ONSPowerNode PowerNode;
-var float TotalTime;
-var int healthInc;
-var bool bFlipNodes;
-var CSLinkNukeHealEffect HealEffect;
-var int LastCoreStage;
-var int LastCoreHealth;
+// Heals, captures or flips the power node a nuke went off next to. Spawned by the projectile
+// with Owner = the node, then Start()ed right away; it destroys itself in the same tick when
+// there is nothing to do, so clients only ever receive healers that are actually healing.
+// All the logic runs on the server; clients just show the heal effect.
 
+var ONSPowerNode PowerNode;
+var Controller HealerController; // shooter's controller: outlives the shooter's pawn
+var byte Team;
+var int HealthInc;
+var float TimeLeft;
+var CSLinkNukeHealEffect HealEffect;
+
+const HEAL_INTERVAL = 0.1;
 
 replication
 {
-    reliable if(Role == ROLE_Authority)
-        PowerNode;
+	reliable if ( bNetInitial && Role == ROLE_Authority )
+		PowerNode;
 }
 
 simulated function Destroyed()
 {
-    if(HealEffect != None)
-        HealEffect.Destroy();
-    
-    Super.Destroyed();
+	if ( HealEffect != None )
+		HealEffect.Destroy();
 }
 
-//untouchable if the shield is up and it's not ours
-simulated function bool Untouchable()
-{
-    return (PowerNode != None && !PowerNode.Shield.bHidden && PowerNode.DefenderTeamIndex != Instigator.GetTeamNum());
-}
-
-simulated function Bump(Actor Other)
-{
-    //override default PowerCore.Bump() behavior here
-    //we want to allow other == vehicle in case player jumps in vehicle
-    //while projectile is in the air
-
-    //if ( (Pawn(Other) == None) || !Pawn(Other).IsPlayerPawn() || Vehicle(Other) != None )
-    if (Pawn(Other) == None)
-        return;
-
-    if (PowerNode.PoweredBy(Pawn(Other).GetTeamNum()))
-    {
-        PowerNode.NetUpdateTime = Level.TimeSeconds - 1;
-        PowerNode.DefenderTeamIndex = Pawn(Other).GetTeamNum();
-        PowerNode.Constructor = Pawn(Other).Controller;
-        PowerNode.GotoState('Reconstruction');
-
-        // Update Links
-        PowerNode.NotifyUpdateLinks();
-    }
-    else
-        Pawn(Other).ReceiveLocalizedMessage(class'ONSOnslaughtMessage', 6);
-}
-
-simulated function PostBeginPlay()
-{
-    Super.PostBeginPlay();
-
-    TotalTime=class'MutUseLinkNuke'.default.NodeHealDuration;
-    healthInc=class'MutUseLinkNuke'.default.NodeHealRate;
-    bFlipNodes=class'MutUseLinkNuke'.default.bFlipNodes;
-
-    PowerNode = ONSPowerNode(Owner);
-    LastCoreStage = -1;
-    if(PowerNode != None && !Untouchable() && Role == ROLE_Authority)
-    {
-        //First check if it's already active and not ours
-        if(PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5)
-        {
-            if(PowerNode.DefenderTeamIndex != Instigator.GetTeamNum())
-            {
-                if(bFlipNodes)
-                {
-                    //when tick happens later we rebuild the node with these values
-                    LastCoreStage = PowerNode.CoreStage;
-                    LastCoreHealth = PowerNode.Health;
-                    //kill it
-                    PowerNode.TakeDamage(5000, Instigator, vect(0,0,0), vect(0,0,0), class'DamageType');
-                }
-                else
-                {
-                    //if we are not doing flip feature
-                    //just kill the node and don't start healing
-                    PowerNode.TakeDamage(5000, Instigator, vect(0,0,0), vect(0,0,0), class'DamageType');
-                    return;
-                }
-            }
-        }
-        else
-        {
-            Bump(Instigator);
-        }
-
-        //we bumped it, did it work?
-        if(PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5)
-        {
-            //start healing
-            SetTimer(TimerRate, True);
-        }
-    }
-}
-
-function bool IsActiveStage()
-{
-    return PowerNode != None && (PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5);
-}
-
-simulated function Tick(float DT)
-{
-    super.Tick(DT);
-    //if we flipped it and destroyed it, keep bumping it until it's active
-    if(bFlipNodes && LastCoreStage > -1 && PowerNode != None)
-    {
-        PowerNode.Bump(Instigator);
-        if(IsActiveStage())
-        {
-            LastCoreStage = PowerNode.CoreStage;
-            PowerNode.Health = Max(PowerNode.Health, LastCoreHealth);
-            //since we destroyed it, it was untouchable() so need to spawn this
-            if(HealEffect == None)
-            {
-                HealEffect = Spawn(class'CSLinkNuke.CSLinkNukeHealEffect',Self,,PowerNode.Location);
-                HealEffect.setBase(PowerNode);
-            }
-            SetTimer(TimerRate, True);
-        }
-    }
-
-}
-
+// Net clients. (On the server this runs during Spawn, before Start sets PowerNode.)
 simulated function PostNetBeginPlay()
 {
-    Super.PostNetBeginPlay();
-    if(PowerNode != None && !Untouchable())
-    {
-        if(PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5)
-        {
-            //spawn effects
-            HealEffect = Spawn(class'CSLinkNuke.CSLinkNukeHealEffect',Self,,PowerNode.Location);
-            HealEffect.setBase(PowerNode);
-        }
-    }
-}
-
-simulated function Timer()
-{
-    if(PowerNode != None)
-    {
-        //PowerNode.Health = Min(PowerNode.Health + healthInc, PowerNode.DamageCapacity);
-        //PowerNode.HealDamage(healthInc, Instigator.Controller, class'CSLinkNukeDamTypeLinkNuke');
-        HealNode();
-    }
-
-    TotalTime -= TimerRate;
-    if((TotalTime <= 0))
-    {
-        Destroy();
-    }
-
-
-}
-
-function bool HealNode()
-{
-    local int Amount;
-    if (PowerNode.Health >= PowerNode.DamageCapacity)
+	if ( PowerNode != None )
 	{
-        if (Level.TimeSeconds - PowerNode.HealingTime < 0.5)
-            PlaySound(PowerNode.HealedSound, SLOT_Misc, 5.0);
+		HealEffect = Spawn(class'CSLinkNuke.CSLinkNukeHealEffect', self,, PowerNode.Location);
+		if ( HealEffect != None )
+			HealEffect.SetBase(PowerNode);
+	}
+}
 
-        return false;
-    }
+// Server. NewTeam / C are the shooter's team and controller, captured when the nuke was fired;
+// InstigatedBy is the shooter's current pawn (their vehicle if they got in one since; None while dead).
+function Start(byte NewTeam, Controller C, Pawn InstigatedBy, bool bFlip)
+{
+	local int RestoreHealth;
 
-    Amount = healthInc * PowerNode.LinkHealMult;
-    PowerNode.Health = Min(PowerNode.Health + Amount, PowerNode.DamageCapacity);
-	if (ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo) != None)
-		ONSPlayerReplicationInfo(Instigator.Controller.PlayerReplicationInfo).AddHealBonus(Amount * 0.5 / PowerNode.DamageCapacity * PowerNode.Score);
+	PowerNode = ONSPowerNode(Owner);
+	if ( PowerNode == None || NewTeam > 1 )
+	{
+		Destroy();
+		return;
+	}
+	Team = NewTeam;
+	HealerController = C;
 
-	PowerNode.NetUpdateTime = Level.TimeSeconds - 1;
-    PowerNode.HealingTime = Level.TimeSeconds;
-    PowerNode.LastHealedBy =Instigator.Controller;
+	// Live enemy node (the blast usually destroyed it already).
+	if ( PowerNode.DefenderTeamIndex != Team
+		&& (PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5) )
+	{
+		if ( !bFlip )
+		{
+			Destroy();
+			return;
+		}
 
-    if (PowerNode.NodeHealEffect == None)
-    {
-        PowerNode.NodeHealEffect = Spawn(class'ONSNodeHealEffect', self,, PowerNode.Location + vect(0,0,363));
-        PowerNode.NodeHealEffect.AmbientSound = PowerNode.HealingSound;
-		if ( Level.NetMode == NM_DedicatedServer )
-			PowerNode.NodeHealEffect.LifeSpan = 5000.0;
-    }
+		// Knock it out so it can be flipped, then give it back its health once it's ours.
+		// The damage type is bDelayedDamage, so this is credited even if the shooter is dead.
+		// Cleared afterwards: nothing else does, and it would credit later delayed damage to C.
+		RestoreHealth = PowerNode.Health;
+		PowerNode.DelayedDamageInstigatorController = C;
+		PowerNode.TakeDamage(10 * PowerNode.DamageCapacity, InstigatedBy, PowerNode.Location, vect(0,0,0), class'CSLinkNuke.CSLinkNukeDamTypeLinkNuke');
+		PowerNode.DelayedDamageInstigatorController = None;
 
-    return true;
+		// Survived: shielded / not linked to our team.
+		if ( PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5 )
+		{
+			Destroy();
+			return;
+		}
+	}
+
+	// Destroyed or neutral: start construction for our team. Unlike NeutralCore.Bump this
+	// also works for a shooter who is in a vehicle or dead, and skips DestroyedCore's 2s wait.
+	if ( !(PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5) )
+	{
+		if ( !PowerNode.PoweredBy(Team) )
+		{
+			if ( PlayerController(C) != None )
+				PlayerController(C).ReceiveLocalizedMessage(class'ONSOnslaughtMessage', 6);
+			Destroy();
+			return;
+		}
+
+		PowerNode.NetUpdateTime = Level.TimeSeconds - 1;
+		PowerNode.DefenderTeamIndex = Team;
+		PowerNode.Constructor = C;
+		PowerNode.GotoState('Reconstruction');
+		PowerNode.NotifyUpdateLinks();
+		if ( RestoreHealth > 0 )
+			PowerNode.Health = RestoreHealth;
+	}
+
+	TimeLeft = class'MutUseLinkNuke'.default.NodeHealDuration;
+	HealthInc = class'MutUseLinkNuke'.default.NodeHealRate;
+	if ( TimeLeft <= 0 || HealthInc <= 0 )
+	{
+		Destroy();
+		return;
+	}
+
+	SetTimer(HEAL_INTERVAL, true);
+	if ( Level.NetMode != NM_DedicatedServer )
+	{
+		HealEffect = Spawn(class'CSLinkNuke.CSLinkNukeHealEffect', self,, PowerNode.Location);
+		if ( HealEffect != None )
+			HealEffect.SetBase(PowerNode);
+	}
+}
+
+// Server only.
+function Timer()
+{
+	local int Amount;
+	local ONSPlayerReplicationInfo PRI;
+
+	// Stop once the node is destroyed or changes hands.
+	if ( PowerNode == None || PowerNode.DefenderTeamIndex != Team
+		|| !(PowerNode.CoreStage == 0 || PowerNode.CoreStage == 2 || PowerNode.CoreStage == 5) )
+	{
+		Destroy();
+		return;
+	}
+
+	// ONSPowerCore.HealDamage without its Health > 0 / TeamLink checks, so it also heals a
+	// node that has only just started reconstructing (Health 0).
+	if ( PowerNode.Health < PowerNode.DamageCapacity )
+	{
+		Amount = Min(HealthInc * PowerNode.LinkHealMult, PowerNode.DamageCapacity - PowerNode.Health);
+		PowerNode.Health += Amount;
+		if ( HealerController != None )
+		{
+			PRI = ONSPlayerReplicationInfo(HealerController.PlayerReplicationInfo);
+			if ( PRI != None )
+				PRI.AddHealBonus(Amount * 0.5 / PowerNode.DamageCapacity * PowerNode.Score);
+		}
+
+		PowerNode.NetUpdateTime = Level.TimeSeconds - 1;
+		PowerNode.HealingTime = Level.TimeSeconds;
+		PowerNode.LastHealedBy = HealerController;
+
+		if ( PowerNode.NodeHealEffect == None )
+		{
+			PowerNode.NodeHealEffect = Spawn(class'ONSNodeHealEffect', PowerNode,, PowerNode.Location + vect(0,0,363));
+			PowerNode.NodeHealEffect.AmbientSound = PowerNode.HealingSound;
+			if ( Level.NetMode == NM_DedicatedServer )
+				PowerNode.NodeHealEffect.LifeSpan = 5000.0;
+		}
+		// ONSPowerCore.Tick removes NodeHealEffect 0.5s after the last heal, but it switches
+		// itself off when idle; HealDamage re-enables it the same way.
+		PowerNode.Enable('Tick');
+	}
+	else if ( Level.TimeSeconds - PowerNode.HealingTime < 0.5 )
+		PowerNode.PlaySound(PowerNode.HealedSound, SLOT_Misc, 5.0);
+
+	TimeLeft -= HEAL_INTERVAL;
+	if ( TimeLeft <= 0 )
+		Destroy();
 }
 
 defaultproperties
 {
-     TotalTime=5.000000
-     healthInc=150
      DrawType=DT_None
      bAlwaysRelevant=True
-     LifeSpan=20.000000
-     TimerRate=0.100000
+     // Nothing changes after the initial replication; Destroy still closes the channel at once.
+     NetUpdateFrequency=1.000000
 }
