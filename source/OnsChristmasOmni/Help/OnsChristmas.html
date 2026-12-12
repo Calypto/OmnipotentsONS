@@ -1,0 +1,147 @@
+<html>
+
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+<TITLE>ONS Christmas V2.1</TITLE>
+<base target="_self">
+</head>
+
+<body bgcolor="#000000">
+<font color="#FFFFFF">
+<font size="5" face="Arial, Helvetica, sans-serif"><center>ONS Christmas V2.1</center></font>
+<font size="3" face="Arial, Helvetica, sans-serif"><center>A mutator for UT2004</center></font>
+<font size="2" face="Arial, Helvetica, sans-serif"><center>by <a href="mailto:TheCatcher@OHNOSoftware.com">TheCatcher</a></center></font>
+<font size="2" face="Arial, Helvetica, sans-serif"><center>(3d tree and Wreath models by Nocuous aka [CTCR]Noc)</center></font>
+<font size="2" face="Arial, Helvetica, sans-serif"><center>(Christmas Caps by Dr.SiN)</center></font>
+<font size="2" face="Arial, Helvetica, sans-serif"><center>Homepage: <a href="http://www.CatchersCTF.com/OnsChristmas">CatchersCTF ONS Christmas for UT2004</a></center></font>
+<font size="2" face="Arial, Helvetica, sans-serif"><center>Forum: <a href="http://www.CatchersCTF.com/Forum">CatchersCTF Forums</a></center></font>
+<br>
+<font size="3" face="Arial, Helvetica, sans-serif">
+<br>
+<br>
+In ONS games, this mutator changes the Power Nodes and Cores to Christmas Wreaths and Trees.  And in all game types, it places Christmas Caps on all the players. (See item 1 under changes from version 1.0)<br>
+<br>
+<br>
+<font size="5" face="Arial, Helvetica, sans-serif"><center>More Christmas Mutators for UT2004</center></font><br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif"><center><a href="http://www.CatchersCTF.com/CaptureTheTreeUT2004">Capture The Tree</a> - Changes the CTF Flags to Christmas Trees!</center></font><br>
+<font size="4" face="Arial, Helvetica, sans-serif"><center><a href="http://www.CatchersCTF.com/PresentsUT2004">Presents</a> - Distributes brightly wrapped Powerup Presents around the map!</center></font><br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Installation UT4Mod:</font><br>
+<br>
+Unzip & Double click on the UT4Mod file.<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Installation Non-UT4Mod:</font><br>
+<br>
+Place the following files in the System Folder<br>
+<br>
+OnsChristmasV21.int<br>
+OnsChristmasV21.u<br>
+OnsChristmasV21.ucl<br>
+<br>
+<br>
+If you are running a server.  Add the following line to the [Engine.GameEngine] section of your UT2004.ini file.  The ServerPackages= lines tell the Unreal engine to insure that the players have these packages.  Failure to do this will result in invisible flags for your players.<br>
+<br>
+ServerPackages=OnsChristmasV21<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Starting a Single Player Game:</font><br>
+<br>
+Select an OnSlaught game type and Map then select the "ONS Christmas V2.1" mutator from the mutator's tab.<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Starting a Server:</font><br>
+<br>
+If you are running a Listen or Dedicated  server from the UT2004 user interface. Select an OnSlaught game type and Map then select the "ONS Christmas V2.1" mutator from the mutator's tab.<br>
+<br>
+<br>
+If you are running a server via UCC.exe.  Use a command line like the following to use OnsChristmasV21.<br>
+<br>
+ucc server ONS-FrostBite.ut2?game=Onslaught.ONSOnslaughtGame?mutator=OnsChristmasV21.OnsChristmas<br>
+<br>
+If using multiple mutators, separate them with commas as follows<br>
+<br>
+ucc server ONS-FrostBite.ut2?game=Onslaught.ONSOnslaughtGame?mutator=OnsChristmasV21.OnsChristmas,CaptureTheTreeUT2004V21.CaptureTheTree<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">HTTP Redirect:</font><br>
+<br>
+If you are using an HTTP redirect site for your server, download <a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasV21.u.uz2">OnsChristmasV21.u.uz2</a> (808 KB) and copy it to your the HTTP redirect folder.<br>
+<br>
+<br>
+<br>
+<br>
+<font size="5" face="Arial, Helvetica, sans-serif"><center>OnsChristmas Grinch Sound Options</center></font><br>
+<br>
+OnsChristmas can optionally play sound snipets of the Grinch That Stole Christmas cartoon when major ONS events occur.  To enable Grinch sounds, one of the OnsChristmasAnnouncer UAX files must be installed with the OnsChristmasV21 mutator.<br>
+<br>
+There are 2 different OnsChristmasAnnouncer UAX files available.  A High Quality (22kbps) UAX file (OnsChristmasAnnouncerHQ.uax - 5.2MB) and a Low Quality (8kbps) UAX file (OnsChristmasAnnouncerLQ.uax - less than 1MB).<br>
+<br>
+If both UAX files are installed the HQ UAX file will be the default.<br>
+<br>
+If neither of the UAX files are installed, there will be no Grinch sound snipets played for major ONS events.<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Setup Sound Option:</font><br>
+<br>
+Place one or both of the following files in the Sounds Folder<br>
+<br>
+OnsChristmasAnnouncerHQ.uax<br>
+OnsChristmasAnnouncerLQ.uax<br>
+<br>
+If you are running a server.  Add one or both of the following lines to the [Engine.GameEngine] section of your UT2004.ini file.  The ServerPackages= lines tell the Unreal engine to insure that the players have these packages.  Failure to do this will result in no Grinch sounds for your players (unless they have one or both of these files already installed).<br>
+<br>
+ServerPackages=OnsChristmasAnnouncerLQ<br>
+ServerPackages=OnsChristmasAnnouncerHQ<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">HTTP Redirect for Sound Option:</font><br>
+<br>
+If you are using an HTTP redirect site for your server, copy one or both of these files to the HTTP redirect folder.<br>
+<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasAnnouncerHQ.uax.uz2">OnsChristmasAnnouncerHQ.uax.uz2</a> (2.8 MB)<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasAnnouncerLQ.uax.uz2">OnsChristmasAnnouncerLQ.uax.uz2</a> (782 KB)<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Distribution Files:</font><br>
+<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasV21-NoSounds.UT4Mod.zip"><font size="4" face="Arial, Helvetica, sans-serif">OnsChristmasV21 No Sounds (UT4Mod)</font></a> (768 KB)<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasV21-HQSounds.UT4Mod.zip"><font size="4" face="Arial, Helvetica, sans-serif">OnsChristmasV21 Hiqh Quality Sounds (UT4Mod)</font></a> (3.6 MB)<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasV21-LQSounds.UT4Mod.zip"><font size="4" face="Arial, Helvetica, sans-serif">OnsChristmasV21 Low Quality Sounds (UT4Mod)</font></a> (1.6 MB)<br>
+<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasV21-NoSounds.zip"><font size="4" face="Arial, Helvetica, sans-serif">OnsChristmasV21 No Sounds (Non-UT4Mod)</font></a> (767 KB)<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasV21-HQSounds.zip"><font size="4" face="Arial, Helvetica, sans-serif">OnsChristmasV21 High Quality Sounds (Non-UT4Mod)</font></a> (3.6 MB)<br>
+<a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasV21-LQSounds.zip"><font size="4" face="Arial, Helvetica, sans-serif">OnsChristmasV21 Low Quality Sounds (Non-UT4Mod)</font></a> (1.6 MB)<br>
+<br>
+<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Changes since V2.0:</font><br>
+<br>
+1. Made the Christmas Caps fly off a players head when the player was killed in network games (previously they just flew off in stand-alone games).<br>
+<br>
+<br>
+<font size="4" face="Arial, Helvetica, sans-serif">Changes since V1.0:</font><br>
+<br>
+1. Added Christmas Caps!<br>
+<br>
+Due to the timing of this release (immediatly after Angel_Mapper's most excellent SantaHats mutator).  The Christmas Caps in these mutators will not be activated if Angel_Mapper's Santa Hats mutator is installed.  And since all three of my Christmas Mutators (Capture The Tree, ONS Christmas, and Presents) contain Dr.SiN's Christmas Caps, if any of these mutators or Angel_Mapper's Santa Hats mutator is running, only one of them will be used to put Christmas Caps on the players (one Christmas Cap is enough).<br>
+<br>
+The order of Christmas Caps precedence is:<br>
+<br>
+Angel_Mapper's SantaHats has top priority.  If it is installed, it will be used.<br>
+<br>
+CaptureTheTree has the next highest priority. If Angel_Mapper's SantaHats isn't installed, but CaptureTheTree is, it will put Christmas Caps on the players.<br>
+<br>
+ONS Christmas has the next highest priority. If Angel_Mapper's SantaHats, and CaptureTheTree aren't installed, but ONS Christmas is, it will put Christmas Caps on the players.<br>
+<br>
+Presents has the lowest priority. If Angel_Mapper's SantaHats, CaptureTheTree, and ONS Christmas aren't installed, but Presents is, it will put Christmas Caps on the players.<br>
+<br>
+2. Standardized on using Ons instead of ONS when ONS is not concatonated to additional text.  This should help with file redirection issues on case sensitive HTTP servers.<br>
+<br>
+</font>
+</body>
+</html>
+
