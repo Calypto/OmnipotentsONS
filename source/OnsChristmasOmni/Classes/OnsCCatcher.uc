@@ -31,6 +31,14 @@ var string ModuleName;
 
 var Name SoundName[16];
 
+// Announcer sounds resolved once per map (see ResolveXMasSounds).
+var Sound XMasSounds[16];
+var bool bSoundsResolved;
+var bool bHaveSounds;
+// Only default.bNoAnnouncerPackage is used: "neither announcer package is installed" for the
+// rest of the client session, so the failing disk search isn't repeated on every map.
+var bool bNoAnnouncerPackage;
+
 var bool Initialized;
 var bool bFinalTreeSMCouldBeWrong;
 var bool bInitialTreeSMCouldBeWrong;
@@ -120,16 +128,17 @@ local AnnouncerVoice cAnnouncerVoice;
 	// Changing the Announcer voice at this point doesn't seem to stick, doing it again after the pre-cache seems to fix it	
 	// So do a SetTimer for few seconds from now, to replace the AnnouncerVoice, again.
 
-		ForEach DynamicActors(Class'AnnouncerVoice', cAnnouncerVoice)
+		ResolveXMasSounds();
+		if ( bHaveSounds )
 			{
-			if ( cAnnouncerVoice != None )
+			ForEach DynamicActors(Class'AnnouncerVoice', cAnnouncerVoice)
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
 					Log( "****"@ModuleName$"."$Routine$": Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName );
 				ReplaceONSSounds( cAnnouncerVoice );
 				}
+			SetTimer( 4, False );
 			}
-		SetTimer( 4, False );
 		}
 }
 
@@ -144,14 +153,14 @@ local AnnouncerVoice cAnnouncerVoice;
 		if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_Timer ) )
 			Log( "****"@ModuleName$"."$Routine$": Called" );
 
+		if ( !bHaveSounds )
+			return;
+
 		ForEach DynamicActors(Class'AnnouncerVoice', cAnnouncerVoice)
 			{
-			if ( cAnnouncerVoice != None )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName@", again." );
-				ReplaceONSSounds( cAnnouncerVoice );
-				}
+			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+				Log( "****"@ModuleName$"."$Routine$": Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName@", again." );
+			ReplaceONSSounds( cAnnouncerVoice );
 			}
 		}
 }
@@ -252,40 +261,81 @@ local ONSPowerCore		cONSPowerCore;
 		}
 }
 
-simulated function ReplaceONSSounds(AnnouncerVoice AV)
+// Resolves the Grinch announcer sounds once. The announcer packages are optional; a
+// DynamicLoadObject into a package that isn't installed searches every Paths= entry on disk
+// and throws (~5ms each), so probe once and remember the result.
+simulated function ResolveXMasSounds()
 {
-local String Routine;
-local sound NewSound;
-local int	iSoundEntry;
+local string Pkg;
+local int i;
 
-	Routine = "ReplaceONSSounds";
-	if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-		Log( "****"@ModuleName$"."$Routine$": ReplaceONSSounds"@AV.AnnouncerName@"currently has"@AV.CachedSounds.Length@"announcments cached" );
+	if ( bSoundsResolved )
+		return;
+	bSoundsResolved = true;
 
-	for( iSoundEntry = 0; iSoundEntry < 16; iSoundEntry++ )
+	// Already in memory (e.g. loaded through the server's ServerPackages)? Probe a Sound, not the
+	// Package: a failed DynamicLoadObject leaves an empty Package object of that name behind.
+	if ( FindObject("OnsChristmasAnnouncerHQ."$SoundName[0], class'Sound') != None )
+		Pkg = "OnsChristmasAnnouncerHQ.";
+	else if ( FindObject("OnsChristmasAnnouncerLQ."$SoundName[0], class'Sound') != None )
+		Pkg = "OnsChristmasAnnouncerLQ.";
+	else
 		{
-		NewSound = Sound(DynamicLoadObject("OnsChristmasAnnouncerHQ"$"."$SoundName[ iSoundEntry ], class'Sound', true));
-		if ( NewSound != None )
-			{
-			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing/Adding"@SoundName[ iSoundEntry ] );
-			AV.PrecacheFallbackPackage( "OnsChristmasAnnouncerHQ", SoundName[ iSoundEntry ] );
-			}
+		if ( default.bNoAnnouncerPackage )
+			return;
+		// Not loaded: one disk probe per package, once per game session.
+		if ( DynamicLoadObject("OnsChristmasAnnouncerHQ."$SoundName[0], class'Sound', true) != None )
+			Pkg = "OnsChristmasAnnouncerHQ.";
+		else if ( DynamicLoadObject("OnsChristmasAnnouncerLQ."$SoundName[0], class'Sound', true) != None )
+			Pkg = "OnsChristmasAnnouncerLQ.";
 		else
 			{
-			NewSound = Sound(DynamicLoadObject("OnsChristmasAnnouncerLQ"$"."$SoundName[ iSoundEntry ], class'Sound', true));
-			if ( NewSound != None )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing/Adding"@SoundName[ iSoundEntry ] );
-				AV.PrecacheFallbackPackage( "OnsChristmasAnnouncerLQ", SoundName[ iSoundEntry ] );
-				}
-			else
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Couldn't load"@SoundName[ iSoundEntry ] );
-				}
+			default.bNoAnnouncerPackage = true;
+			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+				Log( "****"@ModuleName$".ResolveXMasSounds: No OnsChristmasAnnouncer package installed" );
+			return;
 			}
+		}
+
+	// The package's linker exists now, so these don't touch the disk search.
+	for ( i = 0; i < 16; i++ )
+		{
+		XMasSounds[i] = Sound(DynamicLoadObject(Pkg$SoundName[i], class'Sound', true));
+		if ( XMasSounds[i] != None )
+			bHaveSounds = true;
+		else if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+			Log( "****"@ModuleName$".ResolveXMasSounds: Couldn't load"@Pkg$SoundName[i] );
+		}
+}
+
+simulated function ReplaceONSSounds(AnnouncerVoice AV)
+{
+local int i, j, n;
+
+	ResolveXMasSounds();
+	if ( !bHaveSounds )
+		return;
+
+	if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+		Log( "****"@ModuleName$".ReplaceONSSounds:"@AV.AnnouncerName@"currently has"@AV.CachedSounds.Length@"announcments cached" );
+
+	// Same result as AV.PrecacheFallbackPackage(), minus its DynamicLoadObject per sound.
+	for ( i = 0; i < 16; i++ )
+		{
+		if ( XMasSounds[i] == None )
+			continue;
+		n = AV.CachedSounds.Length;
+		for ( j = 0; j < n; j++ )
+			if ( AV.CachedSounds[j].CacheName == SoundName[i] )
+				break;
+		if ( j == n )
+			{
+			AV.CachedSounds.Length = n + 1;
+			AV.CachedSounds[n].CacheName = SoundName[i];
+			}
+		AV.CachedSounds[j].CacheSound = XMasSounds[i];
+		if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+			Log( "****"@ModuleName$".ReplaceONSSounds: Replacing/Adding"@SoundName[i] );
 		}
 }
 
