@@ -68,11 +68,8 @@ var bool bRestoreTreeMeshes;
 var int CurrentID;
 function PostBeginPlay()
 {
-local String Routine;
-
-	Routine = "PostBeginPlay";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".PostBeginPlay: Called" );
 
 	Super.PostBeginPlay();
 	log("###############################");
@@ -94,7 +91,7 @@ local String Routine;
 		if ( Level.Game.IsA('ONSOnslaughtGame') )
 			{
 			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-				Log( "****"@ModuleName$"."$Routine$": ONSOnslaught Game");
+				Log( "****"@ModuleName$".PostBeginPlay: ONSOnslaught Game");
 			bActive=True;
 			bFinalTreeSMCouldBeWrong = True;
 			bInitialTreeSMCouldBeWrong = True;
@@ -102,12 +99,21 @@ local String Routine;
 			CurrentID = 0;
 				
 			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing Onslaught Messages" );
+				Log( "****"@ModuleName$".PostBeginPlay: Replacing Onslaught Messages" );
 			ReplaceONSMessages( class'ONSOnslaughtMessage' );
 			}
 		SetTimer( 2, True );	
 
 		}
+}
+
+// Tick only has Onslaught work to do (player joins, tree fixes), so it stays off in other games.
+// Disabled here, not in PostBeginPlay: SetInitialState's GotoState would re-enable it.
+simulated event SetInitialState()
+{
+	Super.SetInitialState();
+	if ( !bActive )
+		Disable('Tick');
 }
 
 function ModifyPlayer(Pawn Other)
@@ -117,8 +123,11 @@ function ModifyPlayer(Pawn Other)
 	if ( ( unrealPawn(Other) !=none ) && ( bUseCaps ) )
 		{
 		Hat = spawn(class'OnsChristmasHat', Other,,location,rotation);
-		Hat.AttachTo(Other);
-		Hat.bTerminate = False;
+		if ( Hat != None )
+			{
+			Hat.AttachTo(Other);
+			Hat.bTerminate = False;
+			}
 		}
 
 	if ( NextMutator != None )
@@ -127,30 +136,30 @@ function ModifyPlayer(Pawn Other)
 
 simulated function Reset()
 {
-local String Routine;
 local OnsChristmasHat Hat;
 
-	Routine = "Reset";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".Reset: Called" );
 
 	Super.Reset();
-	// ONSOnslaughtGame resets the cores after us, in the same call; restore their trees next Tick.
-	bRestoreTreeMeshes = bActive;
-	bInitialTreeSMCouldBeWrong = True;
-	bFinalTreeSMCouldBeWrong = True;
 
 	ForEach DynamicActors(Class'OnsChristmasHat', Hat)
-		{
 		Hat.bTerminate = True;
-		}
+
+	// The tree work below is Onslaught-only (Timer and Tick need an ONSOnslaughtGame).
+	if ( !bActive )
+		return;
+
+	// ONSOnslaughtGame resets the cores after us, in the same call; restore their trees next Tick.
+	bRestoreTreeMeshes = True;
+	bInitialTreeSMCouldBeWrong = True;
+	bFinalTreeSMCouldBeWrong = True;
 	iTimerCount = 3;
 	SetTimer( 2, True );	
 }
 
 simulated function Timer()
 {
-local String			Routine;
 local int				i;
 local bool				bSwap;
 local ONSOnslaughtGame	cONSOnslaughtGame;
@@ -158,9 +167,8 @@ local ONSPowerCore		cONSPowerCoreRed, cONSPowerCoreBlue;
 local Mutator M;
 local OnsChristmasHat Hat;
 
-	Routine = "Timer";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_Timer ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".Timer: Called" );
 
 	if ( ! bTimerCalled )	// If this is the first time
 		{					// Look for other Santa Cap mutators and disable us if they exist
@@ -171,13 +179,13 @@ local OnsChristmasHat Hat;
 				{
 				if ( M.GroupName == "Capture The Tree" )
 					{
-					Log( "****"@ModuleName$"."$Routine$": Found Capture The Tree, not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
+					Log( "****"@ModuleName$".Timer: Found Capture The Tree, not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
 					bUseCaps = False;
 					break;
 					}
 				if ( M.GroupName == "SantaHat" )
 					{
-					Log( "****"@ModuleName$"."$Routine$": Found SantaHat, not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
+					Log( "****"@ModuleName$".Timer: Found SantaHat, not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
 					bUseCaps = False;
 					break;
 					}
@@ -187,12 +195,10 @@ local OnsChristmasHat Hat;
 		if ( ! bUseCaps )
 			{
 			ForEach DynamicActors(Class'OnsChristmasHat', Hat)
-				{
 				Hat.bTerminate = True;
-				}
 			}
 
-		if ( ! Level.Game.IsA('ONSOnslaughtGame') )
+		if ( ! bActive )	// not Onslaught
 			{
 			SetTimer( 0, False );
 			return;
@@ -204,54 +210,40 @@ local OnsChristmasHat Hat;
 		cONSOnslaughtGame = ONSOnslaughtGame( Level.Game );
 		if ( cONSOnslaughtGame.bSwapSidesAfterReset )
 			{
-			bSwap = False;
+			bSwap = cONSOnslaughtGame.bSidesAreSwitched;
+			if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
+				{
+				if ( bSwap )
+					Log( "****"@ModuleName$".Timer: Sides are switched and the tree colors could be wrong.");
+				else
+					Log( "****"@ModuleName$".Timer: Sides are NOT switched but the tree colors could be wrong.");
+				}
+
+			// The red final core always gets the red tree and the blue one the blue tree;
+			// the clients swap the skins (UpdateTrees) when the sides are switched.
 			cONSPowerCoreRed = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[0]];
 			cONSPowerCoreBlue = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]];
-			if ( cONSOnslaughtGame.bSidesAreSwitched )
+
+			cONSPowerCoreRed.SetStaticMesh(XMasTreeRedLiveUsx);
+			RememberTreeMesh(cONSPowerCoreRed, XMasTreeRedLiveUsx);
+			cONSPowerCoreRed.Skins = cONSPowerCoreRed.RedConstructingSkins;
+
+			cONSPowerCoreBlue.SetStaticMesh(XMasTreeBlueLiveUsx);
+			RememberTreeMesh(cONSPowerCoreBlue, XMasTreeBlueLiveUsx);
+			cONSPowerCoreBlue.Skins = cONSPowerCoreBlue.BlueConstructingSkins;
+
+			if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
 				{
-				bSwap = True;
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
-					Log( "****"@ModuleName$"."$Routine$": Sides are switched and the tree colors could be wrong.");
-
-				cONSPowerCoreRed.SetStaticMesh(XMasTreeRedLiveUsx);
-				RememberTreeMesh(cONSPowerCoreRed, XMasTreeRedLiveUsx);
-				cONSPowerCoreRed.Skins = cONSPowerCoreRed.RedConstructingSkins;
-
-				cONSPowerCoreBlue.SetStaticMesh(XMasTreeBlueLiveUsx);
-				RememberTreeMesh(cONSPowerCoreBlue, XMasTreeBlueLiveUsx);
-				cONSPowerCoreBlue.Skins = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]].BlueConstructingSkins;
-
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
-					{
-					Log( "****"@ModuleName$"."$Routine$": Changing PowerCore"@cONSOnslaughtGame.FinalCore[0]@"StaticMesh to StaticMesh with Red Texture");
-					Log( "****"@ModuleName$"."$Routine$": Changing PowerCore"@cONSOnslaughtGame.FinalCore[1]@"StaticMesh to StaticMesh with Blue Texture");
-					}
+				Log( "****"@ModuleName$".Timer: Changing PowerCore"@cONSOnslaughtGame.FinalCore[0]@"StaticMesh to StaticMesh with Red Texture");
+				Log( "****"@ModuleName$".Timer: Changing PowerCore"@cONSOnslaughtGame.FinalCore[1]@"StaticMesh to StaticMesh with Blue Texture");
 				}
-			else
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
-					Log( "****"@ModuleName$"."$Routine$": Sides are NOT switched but the tree colors could be wrong.");
 
-				cONSPowerCoreRed.SetStaticMesh(XMasTreeRedLiveUsx);
-				RememberTreeMesh(cONSPowerCoreRed, XMasTreeRedLiveUsx);
-				cONSPowerCoreRed.Skins = cONSPowerCoreRed.RedConstructingSkins;
-
-				cONSPowerCoreBlue.SetStaticMesh(XMasTreeBlueLiveUsx);
-				RememberTreeMesh(cONSPowerCoreBlue, XMasTreeBlueLiveUsx);
-				cONSPowerCoreBlue.Skins = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]].BlueConstructingSkins;
-
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
-					{
-					Log( "****"@ModuleName$"."$Routine$": Changing PowerCore"@cONSOnslaughtGame.FinalCore[0]@"StaticMesh to StaticMesh with Red Texture");
-					Log( "****"@ModuleName$"."$Routine$": Changing PowerCore"@cONSOnslaughtGame.FinalCore[1]@"StaticMesh to StaticMesh with Blue Texture");
-					}
-				}
 			for (i = 0; i < acOnsCClient.length; i++)
 				{
 				if ( acOnsCClient[ i ] != None )
 					{
 					if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
-						Log( "****"@ModuleName$"."$Routine$": Calling UpdateTrees for Player Number:"@i );
+						Log( "****"@ModuleName$".Timer: Calling UpdateTrees for Player Number:"@i );
 					acOnsCClient[ i ].UpdateTrees( bSwap, 0 );
 					}
 				}
@@ -271,17 +263,15 @@ local OnsChristmasHat Hat;
 		}
 }
 
+// Only runs in Onslaught (see SetInitialState).
 simulated function Tick(float DeltaTime)
 {
-local String Routine;
 local Controller C;
 local ONSOnslaughtGame cONSOnslaughtGame;
+local ONSPowerCore cONSPowerCoreRed, cONSPowerCoreBlue;
 
-	Routine = "Tick";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_Tick ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
-
-   Super.tick(DeltaTime);
+		Log( "****"@ModuleName$".Tick: Called" );
 
 	if ( bRestoreTreeMeshes )
 		{
@@ -290,60 +280,61 @@ local ONSOnslaughtGame cONSOnslaughtGame;
 		}
 
 	// Look for New Players
-	while ( (bActive) && (Level.Game.CurrentID > CurrentID)) // at least one new player has joined
+	while ( Level.Game.CurrentID > CurrentID ) // at least one new player has joined
 		{
 		// Re-doing this for loop for each while invocation is sort of kludgy, 
 		// but if a player leaves while we are in the loop, 
 		// the loop context appears to get corrupted and we will error out
 		for( C=Level.ControllerList; C!=None; C=C.NextController )
-			{
-			if(PlayerController(C) != None)
-				{
-				if(PlayerController(C).PlayerReplicationInfo.PlayerID == CurrentID)
-					break;
-				}
-			}
+			if ( ( PlayerController(C) != None ) && ( C.PlayerReplicationInfo != None ) && ( C.PlayerReplicationInfo.PlayerID == CurrentID ) )
+				break;
 		CurrentID++;
 
-		if ( ( C != None ) && ( C.IsA('PlayerController')) )
+		if ( C != None )	// the loop only stops early on a PlayerController
 			PlayerJoin(PlayerController(C));
 		}
 
 	// Check the tree colors
-	cONSOnslaughtGame = ONSOnslaughtGame( Level.Game );
-	if ( bInitialTreeSMCouldBeWrong )
+	if ( bInitialTreeSMCouldBeWrong || bFinalTreeSMCouldBeWrong )
 		{
-		if ( cONSOnslaughtGame.bSwapSidesAfterReset )
+		cONSOnslaughtGame = ONSOnslaughtGame( Level.Game );
+		if ( !cONSOnslaughtGame.bSwapSidesAfterReset )
+			{
+			// Without side swapping there is nothing to correct; Reset() re-arms both checks.
+			bInitialTreeSMCouldBeWrong = False;
+			bFinalTreeSMCouldBeWrong = False;
+			return;
+			}
+
+		if ( bInitialTreeSMCouldBeWrong )
 			{
 			if ( 0 != ( DebugLogFlags & DebugLogFlags_Tick ) )
-				Log( "****"@ModuleName$"."$Routine$": Sides changing is enabled so the tree colors could be wrong, calling Timer to correct them.");
-		// For some reason changing the initial first base tree color on the odd levels doesn't work, so try redoing it a few seconds latter
-		// And if that doesn't work get a bigger hammer, this peg will fit eventually
+				Log( "****"@ModuleName$".Tick: Sides changing is enabled so the tree colors could be wrong, calling Timer to correct them.");
+			// For some reason changing the initial first base tree color on the odd levels doesn't work, so try redoing it a few seconds latter
+			// And if that doesn't work get a bigger hammer, this peg will fit eventually
 			iTimerCount = 3;
 			Timer();
+			bInitialTreeSMCouldBeWrong = False;
 			}
-		bInitialTreeSMCouldBeWrong = False;
-		}
 
-	if ( bFinalTreeSMCouldBeWrong )
-		{
-		if ( cONSOnslaughtGame.bSwapSidesAfterReset )
+		if ( bFinalTreeSMCouldBeWrong )
 			{
-			if ( ( cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[0]].DefenderTeamIndex == 2 )
-				|| ( cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]].DefenderTeamIndex == 2 ) )
+			cONSPowerCoreRed = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[0]];
+			cONSPowerCoreBlue = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]];
+			if ( ( cONSPowerCoreRed.DefenderTeamIndex == 2 ) || ( cONSPowerCoreBlue.DefenderTeamIndex == 2 ) )
 				{
 				if ( cONSOnslaughtGame.bSidesAreSwitched )
 					{
-					cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[0]].SetStaticMesh(XMasTreeRedLiveUsx);
-					cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[0]].Skins = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[0]].RedConstructingSkins;
+					cONSPowerCoreRed.SetStaticMesh(XMasTreeRedLiveUsx);
+					cONSPowerCoreRed.Skins = cONSPowerCoreRed.RedConstructingSkins;
 
-					cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]].SetStaticMesh(XMasTreeBlueLiveUsx);
-					cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]].Skins = cONSOnslaughtGame.PowerCores[cONSOnslaughtGame.FinalCore[1]].BlueConstructingSkins;
+					cONSPowerCoreBlue.SetStaticMesh(XMasTreeBlueLiveUsx);
+					cONSPowerCoreBlue.Skins = cONSPowerCoreBlue.BlueConstructingSkins;
 
 					if ( 0 != ( DebugLogFlags & DebugLogFlags_Tick ) )
 						{
-						Log( "****"@ModuleName$"."$Routine$": Changing Final PowerCore"@cONSOnslaughtGame.FinalCore[0]@"StaticMesh to StaticMesh with Red Texture");
-						Log( "****"@ModuleName$"."$Routine$": Changing Final PowerCore"@cONSOnslaughtGame.FinalCore[1]@"StaticMesh to StaticMesh with Blue Texture");
+						Log( "****"@ModuleName$".Tick: Changing Final PowerCore"@cONSOnslaughtGame.FinalCore[0]@"StaticMesh to StaticMesh with Red Texture");
+						Log( "****"@ModuleName$".Tick: Changing Final PowerCore"@cONSOnslaughtGame.FinalCore[1]@"StaticMesh to StaticMesh with Blue Texture");
 						}
 					}
 				bFinalTreeSMCouldBeWrong = False;
@@ -353,78 +344,95 @@ local ONSOnslaughtGame cONSOnslaughtGame;
 }
 
 //------------------------------------------------------------------------------------------------
-function PlayerJoin(PlayerController Player)
+final function PlayerJoin(PlayerController Player)
 {
-local String Routine;
-
-	Routine = "PlayerJoin";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".PlayerJoin: Called" );
 
 	if(!Player.IsA('XPlayer')) // weed out spectators and non-players.
 		return;   
 
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-		Log( "****"@ModuleName$"."$Routine$": Player Number:"@Player.PlayerReplicationInfo.PlayerID@Player.PlayerReplicationInfo.PlayerName $ ", " $ Player.GetPlayerNetworkAddress());
+		Log( "****"@ModuleName$".PlayerJoin: Player Number:"@Player.PlayerReplicationInfo.PlayerID@Player.PlayerReplicationInfo.PlayerName $ ", " $ Player.GetPlayerNetworkAddress());
 	AddClientReplicationInfo(Player);
 }
 
 //------------------------------------------------------------------------------------------------
-function AddClientReplicationInfo(PlayerController Player)
+final function AddClientReplicationInfo(PlayerController Player)
 {
-local String Routine;
 local OnsCClient cOnsCClient;
 
-	Routine = "AddClientReplicationInfo";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".AddClientReplicationInfo: Called" );
 
-	Log( "****"@ModuleName$"."$Routine$": Spawning OnsCClient");
+	Log( "****"@ModuleName$".AddClientReplicationInfo: Spawning OnsCClient");
 	cOnsCClient = Spawn(class 'OnsChristmasOmni.OnsCClient',Player,,Player.Location);
 	if (cOnsCClient==None)
 		{
-		Log( "****"@ModuleName$"."$Routine$":  Could not spawn OnsCClient");
+		Log( "****"@ModuleName$".AddClientReplicationInfo:  Could not spawn OnsCClient");
 		}
 	else
 		{
 		cOnsCClient.VersionNumber = 2.1;
 		acOnsCClient[ acOnsCClient.Length ] = cOnsCClient;
 		if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-			Log( "****"@ModuleName$"."$Routine$": Spawned OnsCClient");
+			Log( "****"@ModuleName$".AddClientReplicationInfo: Spawned OnsCClient");
 		}
 		
 }
 
+// Drop the leaving player's OnsCClient (it would otherwise outlive its owner for the rest of the map).
+function NotifyLogout(Controller Exiting)
+{
+local int i;
+
+	for ( i = acOnsCClient.Length - 1; i >= 0; i-- )
+		if ( ( acOnsCClient[i] == None ) || ( acOnsCClient[i].Owner == Exiting ) )
+			{
+			if ( acOnsCClient[i] != None )
+				acOnsCClient[i].Destroy();
+			acOnsCClient.Remove(i, 1);
+			}
+
+	Super.NotifyLogout(Exiting);
+}
+
+// The message strings are class defaults and outlive the map: put the stock ones back.
+function ServerTraveling(string URL, bool bItems)
+{
+	if ( bActive )
+		class'OnsCRestore'.static.RestoreONSMessages();
+	Super.ServerTraveling(URL, bItems);
+}
+
+// Runs for every actor the server spawns: keep the common path short.
 function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
 {
-local String Routine;
-
-	Routine = "CheckReplacement";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_CheckReplacement ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".CheckReplacement: Called" );
 
 	if (bActive) 
 		{
 		if ( Other.IsA('ONSPowerCore') )
 			{
-			if ( ( Other.IsA('ONSPowerCoreRed') )
-				|| ( Other.IsA('ONSPowerCoreBlue') ) )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Red PowerCore" );
-				ReplaceONSPowerCoreRed( ONSPowerCore(Other) );
-				}
+			// ONSPowerCoreRed and ONSPowerCoreBlue are siblings, so at most one matches.
 			if ( Other.IsA('ONSPowerCoreBlue') )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Blue PowerCore" );
+					Log( "****"@ModuleName$".CheckReplacement: Replacing Blue PowerCore" );
 				ReplaceONSPowerCoreBlue( ONSPowerCore(Other) );
 				}
+			else if ( Other.IsA('ONSPowerCoreRed') )
+				{
+				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+					Log( "****"@ModuleName$".CheckReplacement: Replacing Red PowerCore" );
+				ReplaceONSPowerCoreRed( ONSPowerCore(Other) );
+				}
 			}
-		if ( Other.IsA('ONSPowerNodeEnergySphere') )
+		else if ( Other.IsA('ONSPowerNodeEnergySphere') )
 			{
 			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing ONSPowerNodeEnergySphere" );
+				Log( "****"@ModuleName$".CheckReplacement: Replacing ONSPowerNodeEnergySphere" );
 			ReplaceONSPowerNodeEnergySphere( ONSPowerNodeEnergySphere(Other) );
 			}
 		}
@@ -433,46 +441,33 @@ local String Routine;
 	return true;
 }
 
-simulated function ReplaceONSPowerCoreRed( ONSPowerCore cONSPowerCore)
+simulated final function ReplaceONSPowerCoreRed( ONSPowerCore cONSPowerCore)
 {
-local String Routine;
-
-	Routine = "ReplaceONSPowerCoreRed";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerCoreRed: Called" );
 
 	cONSPowerCore.SetStaticMesh(XMasTreeRedLiveUsx);
 	RememberTreeMesh(cONSPowerCore, XMasTreeRedLiveUsx);
 	ReplaceONSPowerCoreCommon( cONSPowerCore );
 }
 
-simulated function ReplaceONSPowerCoreBlue( ONSPowerCore cONSPowerCore)
+simulated final function ReplaceONSPowerCoreBlue( ONSPowerCore cONSPowerCore)
 {
-local String Routine;
-
-	Routine = "ReplaceONSPowerCoreBlue";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerCoreBlue: Called" );
 
 	cONSPowerCore.SetStaticMesh(XMasTreeBlueLiveUsx);
 	RememberTreeMesh(cONSPowerCore, XMasTreeBlueLiveUsx);
 	ReplaceONSPowerCoreCommon( cONSPowerCore );
 }
 
-simulated function ReplaceONSPowerCoreCommon( ONSPowerCore cONSPowerCore)
+simulated final function ReplaceONSPowerCoreCommon( ONSPowerCore cONSPowerCore)
 {
-local String Routine;
-
-	Routine = "ReplaceONSPowerCoreCommon";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerCoreCommon: Called" );
 
-	cONSPowerCore.Default.DeadStaticMesh = XMasTreeDeadUsx;
-	cONSPowerCore.Default.RedConstructingSkins[0] = XMasTreeRedLiveUtx;
-	cONSPowerCore.Default.RedActiveSkins[0] = XMasTreeRedLiveUtx;
-	cONSPowerCore.Default.BlueConstructingSkins[0] = XMasTreeBlueLiveUtx;
-	cONSPowerCore.Default.BlueActiveSkins[0] = XMasTreeBlueLiveUtx;
-
+	// Instance values only: the engine never reads these from the class defaults, and class
+	// defaults outlive a map change (they would put tree textures on the next map's cores).
 	cONSPowerCore.DeadStaticMesh = XMasTreeDeadUsx;
 	cONSPowerCore.RedConstructingSkins[0] = XMasTreeRedLiveUtx;
 	cONSPowerCore.RedActiveSkins[0] = XMasTreeRedLiveUtx;
@@ -480,13 +475,10 @@ local String Routine;
 	cONSPowerCore.BlueActiveSkins[0] = XMasTreeBlueLiveUtx;
 }
 
-simulated function ReplaceONSPowerNodeEnergySphere( ONSPowerNodeEnergySphere cONSPowerNodeEnergySphere)
+simulated final function ReplaceONSPowerNodeEnergySphere( ONSPowerNodeEnergySphere cONSPowerNodeEnergySphere)
 {
-local String Routine;
-
-	Routine = "ReplaceONSPowerNodeEnergySphere";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerNodeEnergySphere: Called" );
 
 	cONSPowerNodeEnergySphere.LinkMesh(XMasWreathMesh);
 	cONSPowerNodeEnergySphere.RedConstructingSkins[0] = XMasWreathRedConstructingUtx[0];
@@ -499,13 +491,10 @@ local String Routine;
 	cONSPowerNodeEnergySphere.BlueActiveSkins[1] = XMasWreathBlueActiveUtx[1];
 }
 
-simulated function ReplaceONSMessages( class<ONSOnslaughtMessage> ONSOnslaughtMessage)
+simulated final function ReplaceONSMessages( class<ONSOnslaughtMessage> ONSOnslaughtMessage)
 {
-local String Routine;
-
-	Routine = "ReplaceONSMessages";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSMessages: Called" );
 
     ONSOnslaughtMessage.Default.RedTeamPowerCoreString = RedTeamPowerCoreString;
     ONSOnslaughtMessage.Default.BlueTeamPowerCoreString = BlueTeamPowerCoreString;
@@ -535,7 +524,7 @@ local String Routine;
 }
 
 // Remember the tree for this core's class (replaces the old Default.StaticMesh write).
-function RememberTreeMesh( ONSPowerCore Core, StaticMesh TreeMesh )
+final function RememberTreeMesh( ONSPowerCore Core, StaticMesh TreeMesh )
 {
 local int i;
 
@@ -550,7 +539,7 @@ local int i;
 }
 
 // Put the trees back on cores that PowerCoreReset() returned to their stock mesh.
-function RestoreTreeMeshes()
+final function RestoreTreeMeshes()
 {
 local ONSOnslaughtGame cONSOnslaughtGame;
 local ONSPowerCore Core;

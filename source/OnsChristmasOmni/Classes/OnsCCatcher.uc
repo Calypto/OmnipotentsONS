@@ -56,26 +56,20 @@ var mesh XMasWreathMesh;
 
 simulated function UpdatePrecacheMaterials()
 {
-	local int i;
-
-	for ( i=0; i<2; i++ )
-		Level.AddPrecacheMaterial(XMasWreathRedConstructingUtx[i]);
-
-	for ( i=0; i<2; i++ )
-		Level.AddPrecacheMaterial(XMasWreathBlueConstructingUtx[i]);
-
-	for ( i=0; i<2; i++ )
-		Level.AddPrecacheMaterial(XMasWreathRedActiveUtx[i]);
-
-	for ( i=0; i<2; i++ )
-		Level.AddPrecacheMaterial(XMasWreathBlueActiveUtx[i]);
+	Level.AddPrecacheMaterial(XMasWreathRedConstructingUtx[0]);
+	Level.AddPrecacheMaterial(XMasWreathRedConstructingUtx[1]);
+	Level.AddPrecacheMaterial(XMasWreathBlueConstructingUtx[0]);
+	Level.AddPrecacheMaterial(XMasWreathBlueConstructingUtx[1]);
+	Level.AddPrecacheMaterial(XMasWreathRedActiveUtx[0]);
+	Level.AddPrecacheMaterial(XMasWreathRedActiveUtx[1]);
+	Level.AddPrecacheMaterial(XMasWreathBlueActiveUtx[0]);
+	Level.AddPrecacheMaterial(XMasWreathBlueActiveUtx[1]);
 
     Super.UpdatePrecacheMaterials();
 }
 
 simulated function PostNetBeginPlay()
 {
-local String Routine;
 local ONSPowerCore cONSPowerCore;
 local ONSPowerNodeEnergySphere cONSPowerNodeEnergySphere;
 local AnnouncerVoice cAnnouncerVoice;
@@ -83,9 +77,8 @@ local AnnouncerVoice cAnnouncerVoice;
 	Super.PostNetBeginPlay();
 	if ( Level.NetMode != NM_DedicatedServer )
 		{
-		Routine = "PostNetBeginPlay";
 		if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-			Log( "****"@ModuleName$"."$Routine$": Called" );
+			Log( "****"@ModuleName$".PostNetBeginPlay: Called" );
 
 		log("###############################");
 		log("#    ONS Christmas (Client)   #");
@@ -103,25 +96,26 @@ local AnnouncerVoice cAnnouncerVoice;
 			if ( cONSPowerCore.IsA('ONSPowerCoreRed') )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Red PowerCore" );
+					Log( "****"@ModuleName$".PostNetBeginPlay: Replacing Red PowerCore" );
 				ReplaceONSPowerCoreRed( cONSPowerCore );
 				}
-			if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
+			else if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Blue PowerCore" );
+					Log( "****"@ModuleName$".PostNetBeginPlay: Replacing Blue PowerCore" );
 				ReplaceONSPowerCoreBlue( cONSPowerCore );
 				}
 			}
 
 		if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-			Log( "****"@ModuleName$"."$Routine$": Replacing Onslaught Messages" );
+			Log( "****"@ModuleName$".PostNetBeginPlay: Replacing Onslaught Messages" );
 		ReplaceONSMessages( class'ONSOnslaughtMessage' );
+		class'OnsCRestore'.static.Install( Level.GetLocalPlayerController() );	// undoes it on the level change
 
 		ForEach DynamicActors(Class'ONSPowerNodeEnergySphere', cONSPowerNodeEnergySphere)
 			{
 			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing ONSPowerNodeEnergySphere" );
+				Log( "****"@ModuleName$".PostNetBeginPlay: Replacing ONSPowerNodeEnergySphere" );
 			ReplaceONSPowerNodeEnergySphere( cONSPowerNodeEnergySphere );
 			}
 
@@ -134,7 +128,7 @@ local AnnouncerVoice cAnnouncerVoice;
 			ForEach DynamicActors(Class'AnnouncerVoice', cAnnouncerVoice)
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName );
+					Log( "****"@ModuleName$".PostNetBeginPlay: Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName );
 				ReplaceONSSounds( cAnnouncerVoice );
 				}
 			SetTimer( 4, False );
@@ -144,14 +138,12 @@ local AnnouncerVoice cAnnouncerVoice;
 
 simulated function Timer()
 {
-local String Routine;
 local AnnouncerVoice cAnnouncerVoice;
 
 	if ( Level.NetMode != NM_DedicatedServer )
 		{
-		Routine = "Timer";
 		if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_Timer ) )
-			Log( "****"@ModuleName$"."$Routine$": Called" );
+			Log( "****"@ModuleName$".Timer: Called" );
 
 		if ( !bHaveSounds )
 			return;
@@ -159,7 +151,7 @@ local AnnouncerVoice cAnnouncerVoice;
 		ForEach DynamicActors(Class'AnnouncerVoice', cAnnouncerVoice)
 			{
 			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName@", again." );
+				Log( "****"@ModuleName$".Timer: Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName@", again." );
 			ReplaceONSSounds( cAnnouncerVoice );
 			}
 		}
@@ -167,64 +159,20 @@ local AnnouncerVoice cAnnouncerVoice;
 
 simulated function Reset()
 {
-local String Routine;
-
 	Super.Reset();
 	if ( Level.NetMode != NM_DedicatedServer )
 		{
-		Routine = "Reset";
 		if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-			Log( "****"@ModuleName$"."$Routine$": Called" );
+			Log( "****"@ModuleName$".Reset: Called" );
 		}
 }
 
-simulated function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
+simulated final function UpdateTrees( bool bSwap, int iFlags )
 {
-local String Routine;
-
-	if ( Level.NetMode != NM_DedicatedServer )
-		{
-		Routine = "CheckReplacement";
-		if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_CheckReplacement ) )
-			Log( "****"@ModuleName$"."$Routine$": Called" );
-
-		if ( Other.IsA('ONSPowerCoreRed') )
-			{
-			if ( 0 != ( DebugLogFlags & DebugLogFlags_CheckReplacement ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing Red PowerCore" );
-			ReplaceONSPowerCoreRed( ONSPowerCore( Other ) );
-			}
-		if ( Other.IsA('ONSPowerCoreBlue') )
-			{
-			if ( 0 != ( DebugLogFlags & DebugLogFlags_CheckReplacement ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing Blue PowerCore" );
-			ReplaceONSPowerCoreBlue( ONSPowerCore( Other ) );
-			}
-		if ( Other.IsA('ONSPowerNodeEnergySphere') )
-			{
-			if ( 0 != ( DebugLogFlags & DebugLogFlags_CheckReplacement ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing ONSPowerNodeEnergySphere" );
-			ReplaceONSPowerNodeEnergySphere( ONSPowerNodeEnergySphere(Other) );
-			}
-		if ( Other.IsA('AnnouncerVoice') )
-			{
-			if ( 0 != ( DebugLogFlags & DebugLogFlags_CheckReplacement ) )
-				Log( "****"@ModuleName$"."$Routine$": Replacing ONSSounds for"@AnnouncerVoice(Other).AnnouncerName );
-			ReplaceONSSounds( AnnouncerVoice(Other) );
-			}
-		}
-	bSuperRelevant = 0;
-	return true;
-}
-
-simulated function UpdateTrees( bool bSwap, int iFlags )
-{
-local String			Routine;
 local ONSPowerCore		cONSPowerCore;
 
-	Routine = "UpdateTrees";
 	if ( 1 == ( DebugLogFlags & 1 ) )
-		Log( "****"@ModuleName$"."$Routine$": Server requested a tree color update.");
+		Log( "****"@ModuleName$".UpdateTrees: Server requested a tree color update.");
 
 	ForEach DynamicActors(Class'ONSPowerCore', cONSPowerCore)
 		{
@@ -233,13 +181,13 @@ local ONSPowerCore		cONSPowerCore;
 			if ( cONSPowerCore.IsA('ONSPowerCoreRed') )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Red PowerCore with a Blue Tree" );
+					Log( "****"@ModuleName$".UpdateTrees: Replacing Red PowerCore with a Blue Tree" );
 				cONSPowerCore.Skins = cONSPowerCore.BlueConstructingSkins;
 				}
-			if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
+			else if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Blue PowerCore with a Red Tree" );
+					Log( "****"@ModuleName$".UpdateTrees: Replacing Blue PowerCore with a Red Tree" );
 				cONSPowerCore.Skins = cONSPowerCore.RedConstructingSkins;
 				}
 			}
@@ -248,13 +196,13 @@ local ONSPowerCore		cONSPowerCore;
 			if ( cONSPowerCore.IsA('ONSPowerCoreRed') )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Red PowerCore with a Red Tree" );
+					Log( "****"@ModuleName$".UpdateTrees: Replacing Red PowerCore with a Red Tree" );
 				cONSPowerCore.Skins = cONSPowerCore.RedConstructingSkins;
 				}
-			if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
+			else if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$"."$Routine$": Replacing Blue PowerCore with a Blue Tree" );
+					Log( "****"@ModuleName$".UpdateTrees: Replacing Blue PowerCore with a Blue Tree" );
 				cONSPowerCore.Skins = cONSPowerCore.BlueConstructingSkins;
 				}
 			}
@@ -264,7 +212,7 @@ local ONSPowerCore		cONSPowerCore;
 // Resolves the Grinch announcer sounds once. The announcer packages are optional; a
 // DynamicLoadObject into a package that isn't installed searches every Paths= entry on disk
 // and throws (~5ms each), so probe once and remember the result.
-simulated function ResolveXMasSounds()
+simulated final function ResolveXMasSounds()
 {
 local string Pkg;
 local int i;
@@ -308,7 +256,7 @@ local int i;
 		}
 }
 
-simulated function ReplaceONSSounds(AnnouncerVoice AV)
+simulated final function ReplaceONSSounds(AnnouncerVoice AV)
 {
 local int i, j, n;
 
@@ -339,44 +287,34 @@ local int i, j, n;
 		}
 }
 
-simulated function ReplaceONSPowerCoreRed( ONSPowerCore cONSPowerCore)
+simulated final function ReplaceONSPowerCoreRed( ONSPowerCore cONSPowerCore)
 {
-local String Routine;
 
-	Routine = "ReplaceONSPowerCoreRed";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerCoreRed: Called" );
 
 	cONSPowerCore.SetStaticMesh(XMasTreeRedLiveUsx);
 	ReplaceONSPowerCoreCommon( cONSPowerCore );
 }
 
-simulated function ReplaceONSPowerCoreBlue( ONSPowerCore cONSPowerCore)
+simulated final function ReplaceONSPowerCoreBlue( ONSPowerCore cONSPowerCore)
 {
-local String Routine;
 
-	Routine = "ReplaceONSPowerCoreBlue";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerCoreBlue: Called" );
 
 	cONSPowerCore.SetStaticMesh(XMasTreeBlueLiveUsx);
 	ReplaceONSPowerCoreCommon( cONSPowerCore );
 }
 
-simulated function ReplaceONSPowerCoreCommon( ONSPowerCore cONSPowerCore)
+simulated final function ReplaceONSPowerCoreCommon( ONSPowerCore cONSPowerCore)
 {
-local String Routine;
 
-	Routine = "ReplaceONSPowerCoreCommon";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerCoreCommon: Called" );
 
-	cONSPowerCore.Default.DeadStaticMesh = XMasTreeDeadUsx;
-	cONSPowerCore.Default.RedConstructingSkins[0] = XMasTreeRedLiveUtx;
-	cONSPowerCore.Default.RedActiveSkins[0] = XMasTreeRedLiveUtx;
-	cONSPowerCore.Default.BlueConstructingSkins[0] = XMasTreeBlueLiveUtx;
-	cONSPowerCore.Default.BlueActiveSkins[0] = XMasTreeBlueLiveUtx;
-
+	// Instance values only: the engine never reads these from the class defaults, and class
+	// defaults outlive a map change (they would put tree textures on the next map's cores).
 	cONSPowerCore.DeadStaticMesh = XMasTreeDeadUsx;
 	cONSPowerCore.RedConstructingSkins[0] = XMasTreeRedLiveUtx;
 	cONSPowerCore.RedActiveSkins[0] = XMasTreeRedLiveUtx;
@@ -384,13 +322,11 @@ local String Routine;
 	cONSPowerCore.BlueActiveSkins[0] = XMasTreeBlueLiveUtx;
 }
 
-simulated function ReplaceONSPowerNodeEnergySphere( ONSPowerNodeEnergySphere cONSPowerNodeEnergySphere)
+simulated final function ReplaceONSPowerNodeEnergySphere( ONSPowerNodeEnergySphere cONSPowerNodeEnergySphere)
 {
-local String Routine;
 
-	Routine = "ReplaceONSPowerNodeEnergySphere";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSPowerNodeEnergySphere: Called" );
 
 	cONSPowerNodeEnergySphere.LinkMesh(XMasWreathMesh);
 	cONSPowerNodeEnergySphere.RedConstructingSkins[0] = XMasWreathRedConstructingUtx[0];
@@ -403,13 +339,11 @@ local String Routine;
 	cONSPowerNodeEnergySphere.BlueActiveSkins[1] = XMasWreathBlueActiveUtx[1];
 }
 
-simulated function ReplaceONSMessages( class<ONSOnslaughtMessage> ONSOnslaughtMessage)
+simulated final function ReplaceONSMessages( class<ONSOnslaughtMessage> ONSOnslaughtMessage)
 {
-local String Routine;
 
-	Routine = "ReplaceONSMessages";
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$"."$Routine$": Called" );
+		Log( "****"@ModuleName$".ReplaceONSMessages: Called" );
 
     ONSOnslaughtMessage.Default.RedTeamPowerCoreString = RedTeamPowerCoreString;
     ONSOnslaughtMessage.Default.BlueTeamPowerCoreString = BlueTeamPowerCoreString;

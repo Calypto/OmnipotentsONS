@@ -22,29 +22,26 @@ replication
 
 simulated event PostNetBeginPlay()
 {
-local String Routine;
-
-	if ( Level.NetMode != NM_DedicatedServer )
+	// On a listen server this also runs server-side for every remote player's OnsCClient:
+	// only the local player's one gets a catcher.
+	if ( ( Level.NetMode == NM_Client )
+		|| ( ( PlayerController(Owner) != None ) && ( Viewport(PlayerController(Owner).Player) != None ) ) )
 		{
-		Routine = "PostNetBeginPlay";
 		if ( 1 == ( DebugLogFlags & 1 ) )
-			Log( "****"@ModuleName$"."$Routine$": ONS Christmas Client Version Number" @ VersionNumber);
+			Log( "****"@ModuleName$".PostNetBeginPlay: ONS Christmas Client Version Number" @ VersionNumber);
 
 		cOnsCCatcher = Spawn(class 'OnsChristmasOmni.OnsCCatcher');
 		if (cOnsCCatcher==None)
-			Log( "****"@ModuleName$"."$Routine$": Could not spawn OnsCCatcher");
+			Log( "****"@ModuleName$".PostNetBeginPlay: Could not spawn OnsCCatcher");
 		}
 }
 
 simulated function UpdateTrees( bool bSwap, int iFlags )
 {
-local String Routine;
-
 	if ( Level.NetMode != NM_DedicatedServer )
 		{
-		Routine = "UpdateTrees";
 		if ( 1 == ( DebugLogFlags & DebugLogFlags_Info ) )
-			Log( "****"@ModuleName$"."$Routine$": Server requested a tree color update.");
+			Log( "****"@ModuleName$".UpdateTrees: Server requested a tree color update.");
 		if ( cOnsCCatcher != None )
 			cOnsCCatcher.UpdateTrees( bSwap, iFlags );
 		}

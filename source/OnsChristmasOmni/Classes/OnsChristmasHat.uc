@@ -7,14 +7,11 @@ var vector  HatOffset;
 var rotator HatRotation;
 var xEmitter Trail;
 var bool bTerminate;
-var xPawn gxpOwner;
 
 replication
 {
 	reliable if (Role==ROLE_AUTHORITY)
 		bTerminate;
-	unreliable if (Role==ROLE_AUTHORITY)
-		SpawnTrail;
 }
 
 simulated final function RandSpin(float spinRate)
@@ -30,10 +27,14 @@ simulated function PostNetBeginPlay()
 	super.PostNetBeginPlay();
 	Disable('tick');
 	RandSpin(125000);
+	// A flying-off hat has no owner, so a replicated SpawnTrail() call never reaches a client:
+	// clients start the trail themselves (Physics arrives with the hat's first update).
+	if ( ( Role < ROLE_Authority ) && ( Physics == PHYS_Falling ) )
+		SpawnTrail();
 }
 
 
-function FlyOff(rotator Dir)
+final function FlyOff(rotator Dir)
 {
 	local vector v;
 
@@ -50,12 +51,11 @@ function FlyOff(rotator Dir)
 
 }
 
-function tick(float deltatime)
+function Tick(float DeltaTime)
 {
 	local OnsChristmasHat Hat;
+	local Pawn P;
 	local coords c;
-
-	super.Tick(DeltaTime);
 
 	if (ROLE==ROLE_AUTHORITY)
 		{
@@ -64,26 +64,37 @@ function tick(float deltatime)
 			Disable('tick');
 			LifeSpan = 2;
 			}
-		if (Owner!=None && Pawn(Owner)!=None )
+		P = Pawn(Owner);
+		if ( P == None )
 			{
-			if ( Pawn(Owner).Health<=0 )
+			// The owner is gone without us seeing it die (gibbed in a standalone game, where the
+			// pawn is destroyed in the same frame). Fly off from here instead of hanging in the air.
+			if ( !bTerminate )
 				{
 				Disable('tick');
-				SetBase(None);
-				Owner.DetachFromBone(self);
-				c = Owner.GetBoneCoords('Head');
-				Hat = Spawn(class'OnsChristmasHat',none,,c.origin);
-				Hat.FlyOff(Owner.Rotation);
+				Hat = Spawn(class'OnsChristmasHat',none,,Location);
+				if ( Hat != None )
+					Hat.FlyOff(Rotation);
 				Destroy();
 				}
+			}
+		else if ( P.Health <= 0 )
+			{
+			Disable('tick');
+			SetBase(None);
+			P.DetachFromBone(self);
+			c = P.GetBoneCoords('Head');
+			Hat = Spawn(class'OnsChristmasHat',none,,c.origin);
+			if ( Hat != None )
+				Hat.FlyOff(P.Rotation);
+			Destroy();
 			}
 		}
 }
 
-function AttachTo(Pawn Other)
+final function AttachTo(Pawn Other)
 {
 	SetBase(Other);
-	gxpOwner = xPawn(Other);
 	Other.AttachToBone(Self,'Head');
 	SetRelativeLocation(HatOffset);
 	SetRelativeRotation(HatRotation);
@@ -97,8 +108,11 @@ simulated function SpawnTrail()
     if ( Level.NetMode != NM_DedicatedServer )
     {
 		Trail = Spawn(class'BloodJet', self,,Location,Rotation);
-		Trail.LifeSpan = 5;
-		Trail.SetPhysics( PHYS_Trailer );
+		if ( Trail != None )
+			{
+			Trail.LifeSpan = 5;
+			Trail.SetPhysics( PHYS_Trailer );
+			}
 	}
 }
 
