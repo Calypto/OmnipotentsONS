@@ -1,7 +1,7 @@
 //=============================================================================
-// OnsChristmas -- This baby does it all.
+// OnsChristmasOmni -- This baby does it all.
 //=============================================================================
-class OnsChristmas extends Mutator;
+class OnsChristmasOmni extends Mutator;
 
 // Trees, Santa hat and textures, carried out of the 2023 OnsChristmasV21.u (see Resources\README.txt).
 #exec OBJ LOAD FILE=..\OnsChristmasOmni\Resources\OnsChristmasRes.u PACKAGE=OnsChristmasOmni
@@ -81,7 +81,7 @@ function PostBeginPlay()
 	log("#    CaptureTheTree for UT    #");
 	log("###############################");
 	log("# Config: UT2004.ini");
-	log("# [OnsChristmasOmni.OnsChristmas]");
+	log("# [OnsChristmasOmni.OnsChristmasOmni]");
 	log("# AlwaysUseCaps="$AlwaysUseCaps);
 
 	if ( ! bInitialized )
@@ -408,25 +408,33 @@ function ServerTraveling(string URL, bool bItems)
 // Runs for every actor the server spawns: keep the common path short.
 function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
 {
+	local ONSPowerCore Core;
+
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_CheckReplacement ) )
 		Log( "****"@ModuleName$".CheckReplacement: Called" );
 
-	if (bActive) 
+	if (bActive)
 		{
-		if ( Other.IsA('ONSPowerCore') )
+		Core = ONSPowerCore(Other);
+		if ( Core != None )
 			{
-			// ONSPowerCoreRed and ONSPowerCoreBlue are siblings, so at most one matches.
-			if ( Other.IsA('ONSPowerCoreBlue') )
+			// Match cores by team, not by class: custom cores such as OnslaughtSpecials2's
+			// ONSPowerCoreSpecialRed/Blue extend ONSPowerCore directly. Nodes are never bFinalCore.
+			// default.DefenderTeamIndex is the core's own side, as in the game's side swap.
+			if ( Core.bFinalCore )
 				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$".CheckReplacement: Replacing Blue PowerCore" );
-				ReplaceONSPowerCoreBlue( ONSPowerCore(Other) );
-				}
-			else if ( Other.IsA('ONSPowerCoreRed') )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$".CheckReplacement: Replacing Red PowerCore" );
-				ReplaceONSPowerCoreRed( ONSPowerCore(Other) );
+				if ( Core.default.DefenderTeamIndex == 0 )
+					{
+					if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+						Log( "****"@ModuleName$".CheckReplacement: Replacing Red PowerCore" );
+					ReplaceONSPowerCoreRed( Core );
+					}
+				else
+					{
+					if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+						Log( "****"@ModuleName$".CheckReplacement: Replacing Blue PowerCore" );
+					ReplaceONSPowerCoreBlue( Core );
+					}
 				}
 			}
 		else if ( Other.IsA('ONSPowerNodeEnergySphere') )
@@ -598,7 +606,7 @@ defaultproperties
      DebugLogFlags_Called_Tick=32
      DebugLogFlags_Called_Timer=64
      DebugLogFlags_Called_CheckReplacement=128
-     ModuleName="OnsChristmas"
+     ModuleName="OnsChristmasOmni"
      bUseCaps=True
      XMasTreeDeadUsx=StaticMesh'OnsChristmasOmni.XMasTreeDeadUsx'
      XMasTreeRedLiveUsx=StaticMesh'OnsChristmasOmni.XMasTreeRedUsx'

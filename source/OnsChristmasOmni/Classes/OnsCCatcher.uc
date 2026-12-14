@@ -91,15 +91,18 @@ local AnnouncerVoice cAnnouncerVoice;
 		bFinalTreeSMCouldBeWrong = True;
 		bInitialTreeSMCouldBeWrong = True;
 
+		// By team, not class (see OnsChristmasOmni.CheckReplacement): custom core classes too.
 		ForEach DynamicActors(Class'ONSPowerCore', cONSPowerCore)
 			{
-			if ( cONSPowerCore.IsA('ONSPowerCoreRed') )
+			if ( !cONSPowerCore.bFinalCore )
+				continue;
+			if ( cONSPowerCore.default.DefenderTeamIndex == 0 )
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
 					Log( "****"@ModuleName$".PostNetBeginPlay: Replacing Red PowerCore" );
 				ReplaceONSPowerCoreRed( cONSPowerCore );
 				}
-			else if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
+			else
 				{
 				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
 					Log( "****"@ModuleName$".PostNetBeginPlay: Replacing Blue PowerCore" );
@@ -174,37 +177,22 @@ local ONSPowerCore		cONSPowerCore;
 	if ( 1 == ( DebugLogFlags & 1 ) )
 		Log( "****"@ModuleName$".UpdateTrees: Server requested a tree color update.");
 
+	// A red core shows the red tree unless the sides are swapped (by team, not class: see PostNetBeginPlay).
 	ForEach DynamicActors(Class'ONSPowerCore', cONSPowerCore)
 		{
-		if ( bSwap )
+		if ( !cONSPowerCore.bFinalCore )
+			continue;
+		if ( ( cONSPowerCore.default.DefenderTeamIndex == 0 ) != bSwap )
 			{
-			if ( cONSPowerCore.IsA('ONSPowerCoreRed') )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$".UpdateTrees: Replacing Red PowerCore with a Blue Tree" );
-				cONSPowerCore.Skins = cONSPowerCore.BlueConstructingSkins;
-				}
-			else if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$".UpdateTrees: Replacing Blue PowerCore with a Red Tree" );
-				cONSPowerCore.Skins = cONSPowerCore.RedConstructingSkins;
-				}
+			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+				Log( "****"@ModuleName$".UpdateTrees: Giving"@cONSPowerCore.Name@"a Red Tree" );
+			cONSPowerCore.Skins = cONSPowerCore.RedConstructingSkins;
 			}
 		else
 			{
-			if ( cONSPowerCore.IsA('ONSPowerCoreRed') )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$".UpdateTrees: Replacing Red PowerCore with a Red Tree" );
-				cONSPowerCore.Skins = cONSPowerCore.RedConstructingSkins;
-				}
-			else if ( cONSPowerCore.IsA('ONSPowerCoreBlue') )
-				{
-				if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-					Log( "****"@ModuleName$".UpdateTrees: Replacing Blue PowerCore with a Blue Tree" );
-				cONSPowerCore.Skins = cONSPowerCore.BlueConstructingSkins;
-				}
+			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
+				Log( "****"@ModuleName$".UpdateTrees: Giving"@cONSPowerCore.Name@"a Blue Tree" );
+			cONSPowerCore.Skins = cONSPowerCore.BlueConstructingSkins;
 			}
 		}
 }
