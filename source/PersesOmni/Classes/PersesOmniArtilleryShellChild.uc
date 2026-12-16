@@ -18,7 +18,7 @@ simulated function SpawnEffects(vector HitLocation, vector HitNormal)
 	if (EffectIsRelevant(Location, false))
 	{
 		PC = Level.GetLocalPlayerController();
-		if (PC.ViewTarget != None && VSize(PC.ViewTarget.Location - Location) < 3000)
+		if (PC != None && PC.ViewTarget != None && VSize(PC.ViewTarget.Location - Location) < 3000)
 			Spawn(ExplosionEffectClass,,, HitLocation + HitNormal * 16);
 		Spawn(ExplosionEffectClass,,, HitLocation + HitNormal * 16);
 		if (ExplosionDecal != None && Level.NetMode != NM_DedicatedServer)

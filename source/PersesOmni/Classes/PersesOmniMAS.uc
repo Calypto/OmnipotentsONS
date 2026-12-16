@@ -164,7 +164,7 @@ function ChooseFireAt(Actor A)
 		Dist = VSize(Location - A.Location);
 		if (Dist > 3000 && Dist < 15000 && (Pawn(A) == None || Pawn(A).GroundSpeed < 500))
 		{
-			foreach RadiusActors(class'Pawn', P, 2000, A.Location)
+			foreach CollidingActors(class'Pawn', P, 2000, A.Location)
 			{
 				if (P.Health > 0 && P.bCollideActors && (P.GetTeamNum() == 255 || P.GetTeamNum() != Instigator.GetTeamNum()) && (Vehicle(P) == None || Vehicle(P).IndependentVehicle()))
 				{
@@ -203,7 +203,7 @@ function float BotDesireability(Actor S, int TeamIndex, Actor Objective)
 
 	Squad = SquadAI(S);
 
-	if (Squad.GetOrders() == 'Defend')
+	if (Squad != None && Squad.GetOrders() == 'Defend')
 		return 0;
 
 	return super.BotDesireability(S,TeamIndex, Objective);
@@ -303,7 +303,8 @@ simulated event DestroyAppearance()
 				Weapons[i].Destroy();
 		}
 		for(i = 0; i < WeaponPawns.Length; i++)
-			WeaponPawns[i].Destroy();
+			if (WeaponPawns[i] != None)
+				WeaponPawns[i].Destroy();
 	}
 	Weapons.Length = 0;
 	WeaponPawns.Length = 0;
@@ -398,16 +399,24 @@ simulated function Tick(float DeltaTime)
 
 simulated function DrawHud(Canvas C)
 {
-	local Hud H;
-	
+	local HudCDeathMatch H;
+	local PersesOmniRocketPack RocketPack;
+
 	Super.DrawHud(C);
-	
-	H = C.Viewport.Actor.MyHud;
+
+	if (ActiveWeapon >= Weapons.Length)
+		return;
+	RocketPack = PersesOmniRocketPack(Weapons[ActiveWeapon]);
+	if (RocketPack == None)
+		return;
+
+	H = HudCDeathMatch(C.Viewport.Actor.MyHud);
 	if (H == None || H.bShowDebugInfo || H.bHideHud || H.bShowLocalStats || H.bShowScoreBoard || H.PlayerOwner == None || H.PawnOwner == None || H.PawnOwnerPRI == None || H.PlayerOwner.IsSpectating() && H.PlayerOwner.bBehindView)
 		return; // don't draw weapon bar on spectator HUD
-	
-	if (ActiveWeapon < Weapons.Length && PersesOmniRocketPack(Weapons[ActiveWeapon]) != None)
-		PersesOmniRocketPack(Weapons[ActiveWeapon]).DrawWeaponBar(C);
+
+	// PassengerWeapons.Length equals the server's WeaponPawns.Length (see ServerChangeDriverPosition),
+	// while the client-side WeaponPawns array fills in as gunner seats become relevant.
+	RocketPack.DrawWeaponBar(C, H, PassengerWeapons.Length + 2);
 }
 
 
@@ -554,8 +563,8 @@ defaultproperties
      MomentumMult=0.010000
      DriverDamageMult=0.000000
      VehiclePositionString="in a Perses"
-     VehicleNameString="Perses Omni 2.04"
-     Build="2025-03-09 00:00"
+     VehicleNameString="Perses Omni 2.05"
+     Build="2026-12-16 00:00"
      VehicleDescription="Perses, the ancient Greek Titan god of destruction. And destruction is what the Perses Mobile Assault Station is all about."
      RanOverDamageType=Class'PersesOmni.DamTypePersesOmniRoadkill'
      CrushedDamageType=Class'PersesOmni.DamTypePersesOmniPancake'

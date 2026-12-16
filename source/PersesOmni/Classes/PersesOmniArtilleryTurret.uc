@@ -18,6 +18,9 @@ var() class<Emitter> DriverEffectEmitterClass;
 var rotator TargetRotation;
 var float NextTargetPredictionTime;
 
+/** Upper bound for trajectory simulation steps (with 0.3s steps: 60s of flight). */
+const MaxTrajectorySteps = 200;
+
 
 replication
 {
@@ -125,7 +128,8 @@ function Projectile SpawnProjectile(class<Projectile> ProjClass, bool bAltFire)
 			}
 			else
 			{
-				PersesOmniArtilleryCameraShell(MortarCamera).ShowSelf(false);
+				if (PersesOmniArtilleryCameraShell(MortarCamera) != None)
+					PersesOmniArtilleryCameraShell(MortarCamera).ShowSelf(false);
 				ShellProj.Velocity = vector(WeaponFireRotation) * Lerp(WeaponCharge, MinSpeed, MaxSpeed);
 				
 				for (C = Level.ControllerList; C != None; C = C.nextController)
@@ -136,7 +140,8 @@ function Projectile SpawnProjectile(class<Projectile> ProjClass, bool bAltFire)
 
 				ShellProj.StartTimer(FMax(0.6 * PredicatedTimeToImpact, 0.8 * PredicatedTimeToImpact - 0.7));
 				ShellSoundMarker = Spawn(class'PersesOmniArtilleryIncomingShellSound', None, '', PredictedTargetLocation + vect(0,0,400));
-				ShellSoundMarker.StartTimer(PredicatedTimeToImpact);
+				if (ShellSoundMarker != None)
+					ShellSoundMarker.StartTimer(PredicatedTimeToImpact);
 			}
 		}
 	}
@@ -239,6 +244,7 @@ simulated function bool TestTrajectory(vector TargetLocation, rotator FireRotati
 	local vector x0, v0, gHalf, LastLoc, NextLoc;
 	local float tMax, t;
 	local vector HitNormal;
+	local int Steps;
 	
 	x0 = WeaponFireLocation; //GetBoneCoords(PitchBone).Origin;
 	v0 = Lerp(FireSpeedFactor, MinSpeed, MaxSpeed, True) * vector(FireRotation);
@@ -246,7 +252,7 @@ simulated function bool TestTrajectory(vector TargetLocation, rotator FireRotati
 	tMax = VSize((TargetLocation - x0) * vect(1,1,0)) / VSize(v0 * vect(1,1,0)) + 0.5 * TargetPredictionTimeStep;
 	
 	LastLoc = x0;
-	for (t = TargetPredictionTimeStep; LastLoc.Z > Level.KillZ && t < tMax; t += TargetPredictionTimeStep)
+	for (t = TargetPredictionTimeStep; LastLoc.Z > Level.KillZ && t < tMax && Steps++ < MaxTrajectorySteps; t += TargetPredictionTimeStep)
 	{
 		NextLoc = x0 + v0 * t + gHalf * Square(t);
 		if (Trace(HitLocation, HitNormal, NextLoc, LastLoc, /*!bIgnoreActors*/ False, vect(0,0,0)) != None)
@@ -341,6 +347,7 @@ function PredictTargetLocation(float Speed, vector Direction)
 	local float t, Vel2D, Dist2D;
 	local vector HitLocation, HitNormal;
 	local actor HitActor, TraceActor;
+	local int Steps;
 	
 	x0 = WeaponFireLocation;
 	v0 = Speed * Direction;
@@ -348,7 +355,7 @@ function PredictTargetLocation(float Speed, vector Direction)
 	
 	LastLoc = x0;
 	TraceActor = Self;
-	for (t = TargetPredictionTimeStep; LastLoc.Z > Level.KillZ; t += TargetPredictionTimeStep) {
+	for (t = TargetPredictionTimeStep; LastLoc.Z > Level.KillZ && Steps++ < MaxTrajectorySteps; t += TargetPredictionTimeStep) {
 		NextLoc = x0 + v0 * t + gHalf * Square(t);
 		HitActor = TraceActor.Trace(HitLocation, HitNormal, NextLoc, LastLoc, true, vect(0,0,0));
 		if (HitActor != None)

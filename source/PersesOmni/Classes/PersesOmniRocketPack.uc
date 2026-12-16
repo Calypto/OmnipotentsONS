@@ -110,7 +110,7 @@ simulated function ChangeProjectile(byte NewProjectileType)
 	if (PC != None)
 	{
 		H = HudCDeathMatch(PC.MyHud);
-		if (H.PawnOwner == Owner && H.PlayerOwner.Pawn == Owner)
+		if (H != None && Owner != None && H.PawnOwner == Owner && PC.Pawn == Owner)
 		{
 			H.VehicleName = ProjectileTypes[CurrentProjectileType].ProjectileClass.default.ProjectileName;
 			H.VehicleDrawTimer = Level.TimeSeconds + 1.5;
@@ -206,22 +206,22 @@ function bool LineOfSightTo(Actor Other)
 }
 
 
-simulated function DrawWeaponBar(Canvas C)
+/**
+Draws the projectile type bar. Called from PersesOmniMAS.DrawHud(), which passes the HUD and the
+number of the first projectile slot. Owner is not used here: it is only replicated to the owning
+client, so it is None when spectating, and the client's WeaponPawns array can be incomplete.
+*/
+simulated function DrawWeaponBar(Canvas C, HudCDeathMatch H, int FirstSlot)
 {
-    local int i;
-    //local float IconOffset;
-	local float HudScaleOffset, HudMinScale;
-	local HudCDeathMatch H;
-	
-	H = HudCDeathMatch(C.Viewport.Actor.MyHud);
-	
-	HudMinScale=0.5;
+	local int i;
+	local float HudScaleOffset;
 
-    for (i = 0; i < ProjectileTypes.Length; i++)
-    {
-		// Keep weaponbar organized when scaled
-		HudScaleOffset = 1 - (H.HudScale - HudMinScale) / HudMinScale;
-    	ProjectileTypes[i].BarBorder.PosX =  default.ProjectileTypes[i].BarBorder.PosX + (ProjectileTypes[i].BarBorderScaledPosition - default.ProjectileTypes[i].BarBorder.PosX) * HudScaleOffset;
+	// Keep weaponbar organized when scaled (minimum HUD scale 0.5)
+	HudScaleOffset = 1 - (H.HudScale - 0.5) / 0.5;
+
+	for (i = 0; i < ProjectileTypes.Length; i++)
+	{
+		ProjectileTypes[i].BarBorder.PosX = default.ProjectileTypes[i].BarBorder.PosX + (ProjectileTypes[i].BarBorderScaledPosition - default.ProjectileTypes[i].BarBorder.PosX) * HudScaleOffset;
 		ProjectileTypes[i].BarBorder.OffsetY = 0;
 		ProjectileTypes[i].BarWeaponIcon.PosX = ProjectileTypes[i].BarBorder.PosX;
 
@@ -243,7 +243,7 @@ simulated function DrawWeaponBar(Canvas C)
 			ProjectileTypes[i].BarWeaponSlot.OffsetY -= 20;
 		}
 		
-		ProjectileTypes[i].BarWeaponSlot.Value = i + ONSVehicle(Owner).WeaponPawns.Length + 2;
+		ProjectileTypes[i].BarWeaponSlot.Value = FirstSlot + i;
 
 		H.DrawSpriteWidget(C, ProjectileTypes[i].BarBorder);
 		H.DrawNumericWidget(C, ProjectileTypes[i].BarWeaponSlot, H.DigitsBig);

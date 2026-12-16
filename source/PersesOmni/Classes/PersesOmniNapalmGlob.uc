@@ -83,17 +83,24 @@ simulated function Tick(float DeltaTime)
 	if (Level.TimeSeconds - LastDamageTime < 0.2 || PhysicsVolume.bWaterVolume)
 		return;
 	
-	foreach TouchingActors(class'Actor', A)
+	// damage is server-side only (TakeDamage on clients' replicated actors is absorbed)
+	if (Role == ROLE_Authority)
 	{
-		A.SetDelayedDamageInstigatorController(InstigatorController);
-		A.TakeDamage(Damage, Instigator, Location, vect(0,0,0), MyDamageType);
+		foreach TouchingActors(class'Actor', A)
+		{
+			A.SetDelayedDamageInstigatorController(InstigatorController);
+			A.TakeDamage(Damage, Instigator, Location, vect(0,0,0), MyDamageType);
+		}
 	}
 	if (Base != None)
 	{
 		if (Base.bBlockActors)
 		{
-			Base.SetDelayedDamageInstigatorController(InstigatorController);
-			Base.TakeDamage(Damage, Instigator, Location, vect(0,0,0), MyDamageType);
+			if (Role == ROLE_Authority)
+			{
+				Base.SetDelayedDamageInstigatorController(InstigatorController);
+				Base.TakeDamage(Damage, Instigator, Location, vect(0,0,0), MyDamageType);
+			}
 		}
 		else if (!Base.bWorldGeometry) // base no longer valid
 		{

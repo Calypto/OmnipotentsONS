@@ -547,18 +547,13 @@ function Pawn PickTarget(float MinAim, float MaxRange, vector CheckDir, optional
 
 	BestRating = Sqrt(MaxRange) * ACos(MinAim);
 
-	foreach RadiusActors(class'Pawn', P, MaxRange, Location)
+	// CollidingActors uses the collision hash (RadiusActors walks every actor in the level).
+	// Pawns without collision (drivers inside vehicles, gunner seats) are covered by their vehicle;
+	// IsValidTarget() rejects pawns without bProjTarget anyway.
+	foreach CollidingActors(class'Pawn', P, MaxRange, Location)
 	{
 		if ((P.Controller != InstigatorController || P.Controller == None) && IsValidTarget(P))
 		{
-			if (!P.bProjTarget)
-			{
-				// probably turret pawn, check against vehicle base, unless that has a driver
-				P = Vehicle(P.Base);
-				if (P == None || P.Controller != None)
-					continue;
-			}
-
 			TargetLocation = P.Location;
 			Rating = RateTargetLocation(P.Location, CheckDir, Dist, Aim);
 
@@ -597,13 +592,16 @@ Hurt all actors within the specified radius.
 */
 simulated function ProjectileHurtRadius(vector HurtOrigin, vector VDiff, class<DamageType> ImpactedActorDamageType, float ImpactedActorDamageAmount)
 {
-	local Vehicle TargetVehicle;
+	local Vehicle V;
+	local ONSVehicle TargetVehicle;
+	local ONSWeaponPawn WeaponPawn;
 	local array<TVictimInfo> Victims;
 	local TVictimInfo VictimInfo;
-	local float dist;
+	local Actor Victim;
+	local float dist, DistScale, AmpScale;
 	local int i, j;
 	local float DamageAmount, SplashDamageAmount;
-	local vector Momentum;
+	local vector Momentum, TraceOffset;
 	local bool bSplashHit;
 
 	if (bHurtEntry)
@@ -611,16 +609,20 @@ simulated function ProjectileHurtRadius(vector HurtOrigin, vector VDiff, class<D
 
 	bHurtEntry = true;
 
+	// Only actors this machine has authority over can be damaged here. On clients that leaves
+	// client-side actors only: the touched actor, hit wall and vehicle occupants are replicated
+	// proxies whose TakeDamage() would be absorbed anyway.
 	foreach VisibleCollidingActors(class'Actor', VictimInfo.Actor, DamageRadius + 300, HurtOrigin)
 	{
-		//log(VictimInfo.Actor @ LastTouched @ HurtWall @ Self @ VictimInfo.Actor.TraceThisActor(VictimInfo.HL, VictimInfo.HN, HurtOrigin + Normal(VictimInfo.Actor.Location - HurtOrigin) * DamageRadius, HurtOrigin) @ HurtOrigin @ VictimInfo.Actor.Location @ Normal(VictimInfo.Actor.Location - HurtOrigin) * DamageRadius);
-		if (VictimInfo.Actor.Role == ROLE_Authority && VictimInfo.Actor != LastTouched && VictimInfo.Actor != HurtWall && VictimInfo.Actor != Self && FluidSurfaceInfo(VictimInfo.Actor) == None && !VictimInfo.Actor.TraceThisActor(VictimInfo.HL, VictimInfo.HN, HurtOrigin + Normal(VictimInfo.Actor.Location - HurtOrigin) * DamageRadius, HurtOrigin - Normal(VictimInfo.Actor.Location - HurtOrigin) * DamageRadius))
+		if (VictimInfo.Actor.Role == ROLE_Authority && VictimInfo.Actor != LastTouched && VictimInfo.Actor != HurtWall && VictimInfo.Actor != Self && FluidSurfaceInfo(VictimInfo.Actor) == None)
 		{
-			Victims[Victims.Length] = VictimInfo;
+			TraceOffset = Normal(VictimInfo.Actor.Location - HurtOrigin) * DamageRadius;
+			if (!VictimInfo.Actor.TraceThisActor(VictimInfo.HL, VictimInfo.HN, HurtOrigin + TraceOffset, HurtOrigin - TraceOffset))
+				Victims[Victims.Length] = VictimInfo;
 		}
 	}
 
-	if (LastTouched != None)
+	if (LastTouched != None && LastTouched.Role == ROLE_Authority)
 	{
 		VictimInfo.HL = TouchLocation;
 		VictimInfo.HN = TouchNormal;
@@ -628,7 +630,7 @@ simulated function ProjectileHurtRadius(vector HurtOrigin, vector VDiff, class<D
 		Victims[Victims.Length] = VictimInfo;
 	}
 
-	if (HurtWall != None)
+	if (HurtWall != None && HurtWall.Role == ROLE_Authority)
 	{
 		VictimInfo.HL = WallLocation;
 		VictimInfo.HN = WallNormal;
@@ -636,78 +638,86 @@ simulated function ProjectileHurtRadius(vector HurtOrigin, vector VDiff, class<D
 		Victims[Victims.Length] = VictimInfo;
 	}
 
+	// apply UDamage factor if UDamage wore off or owner died
+	if (bAmped && (Instigator == None || !Instigator.HasUDamage()))
+		AmpScale = 2.0;
+	else
+		AmpScale = 1.0;
+
 	for (i = 0; i < Victims.Length; i++)
 	{
-		if (Victims[i].Actor != None)
+		Victim = Victims[i].Actor;
+		if (Victim == None || Victim.bDeleteMe)
+			continue; // destroyed by damage dealt earlier in this loop
+
+		bSplashHit = Victim != LastTouched && Victim != HurtWall;
+		dist = VSize(Victims[i].HL - HurtOrigin);
+
+		// splash damage and momentum
+		if (dist < DamageRadius)
 		{
-			bSplashHit = Victims[i].Actor != LastTouched && Victims[i].Actor != HurtWall;
-			dist = VSize(Victims[i].HL - HurtOrigin);
+			DistScale = 1 - dist / DamageRadius;
+			SplashDamageAmount = FMax(0, Damage * DistScale);
+			Momentum = Normal(Victim.Location - HurtOrigin) * (SplashMomentum * DistScale);
+		}
+		else
+		{
+			SplashDamageAmount = 0;
+			Momentum = vect(0,0,0);
+		}
 
-			// splash damage
-			SplashDamageAmount = FMax(0, Damage * (1 - dist / DamageRadius));
+		if (bSplashHit)
+		{
+			// no impact damage
+			DamageAmount = SplashDamageAmount;
+		}
+		else
+		{
+			// impact damage and momentum
+			DamageAmount = ImpactedActorDamageAmount * VSize(VDiff) + SplashDamageAmount;
+			Momentum += VDiff * MomentumTransfer;
+		}
 
-			// splash momentum
-			if (dist < DamageRadius)
-				Momentum = Normal(Victims[i].Actor.Location - HurtOrigin) * SplashMomentum * (1 - dist / DamageRadius);
-			else
-				Momentum = vect(0,0,0);
+		DamageAmount = FMax(DamageAmount, 0) * AmpScale;
+
+		if (int(DamageAmount) > 0 || Momentum != vect(0,0,0))
+		{
+			Victim.SetDelayedDamageInstigatorController(InstigatorController);
 
 			if (bSplashHit)
-			{
-				// no impact damage
-				DamageAmount = 0;
-			}
+				Victim.TakeDamage(DamageAmount, Instigator, Victims[i].HL, Momentum, SplashDamageType);
 			else
-			{
-				// impact damage
-				DamageAmount = ImpactedActorDamageAmount * VSize(VDiff);
+				Victim.TakeDamage(DamageAmount, Instigator, Victims[i].HL, Momentum, ImpactedActorDamageType);
+		}
 
-				// add impact momentum
-				Momentum += VDiff * MomentumTransfer;
+		// apply damage to vehicle drivers as well
+		V = Vehicle(Victim);
+		if (V != None && V.Health > 0)
+		{
+			VictimInfo.HN = vect(0,0,0);
+			VictimInfo.Actor = V.Driver;
+
+			if (!V.bRemoteControlled && VictimInfo.Actor != None && VictimInfo.Actor != LastTouched && VictimInfo.Actor != HurtWall && !VictimInfo.Actor.bCollideActors && VictimInfo.Actor.Role == ROLE_Authority)
+			{
+				VictimInfo.HL = VictimInfo.Actor.Location;
+				Victims[Victims.Length] = VictimInfo;
 			}
 
-			// combine damage values
-			DamageAmount = FMax(DamageAmount + SplashDamageAmount, 0);
-
-			// apply UDamage factor if UDamage wore off or owner died
-			if (bAmped && (Instigator == None || !Instigator.HasUDamage()))
-				DamageAmount *= 2;
-
-			//log(Self@Victims[i].Actor@DamageAmount@VDiff@bSplashHit@SplashDamageAmount@dist@ImpactedActorDamageType@SplashDamageType);
-
-			if (int(DamageAmount) > 0 || VSize(Momentum) > 0)
+			TargetVehicle = ONSVehicle(V);
+			if (TargetVehicle != None)
 			{
-				Victims[i].Actor.SetDelayedDamageInstigatorController(InstigatorController);
-
-				if (bSplashHit)
-					Victims[i].Actor.TakeDamage(DamageAmount, Instigator, Victims[i].HL, Momentum, SplashDamageType);
-				else
-					Victims[i].Actor.TakeDamage(DamageAmount, Instigator, Victims[i].HL, Momentum, ImpactedActorDamageType);
-			}
-
-			// apply damage to vehicle drivers as well
-			if (Vehicle(Victims[i].Actor) != None && Vehicle(Victims[i].Actor).Health > 0)
-			{
-				TargetVehicle = Vehicle(Victims[i].Actor);
-				VictimInfo.HN = vect(0,0,0);
-				VictimInfo.Actor = TargetVehicle.Driver;
-
-				if (!TargetVehicle.bRemoteControlled && VictimInfo.Actor != None && VictimInfo.Actor != LastTouched && VictimInfo.Actor != HurtWall && !VictimInfo.Actor.bCollideActors && VictimInfo.Actor.Role == ROLE_Authority)
+				for (j = 0; j < TargetVehicle.WeaponPawns.Length; j++)
 				{
-					VictimInfo.HL = VictimInfo.Actor.Location;
-					Victims[Victims.Length] = VictimInfo;
-				}
-				if (ONSVehicle(TargetVehicle) != None)
-				{
-					for (j = 0; j < ONSVehicle(TargetVehicle).WeaponPawns.Length; j++)
+					// entries can be None, e.g. a gunner seat that was destroyed or (client-side) is no longer relevant
+					WeaponPawn = TargetVehicle.WeaponPawns[j];
+					if (WeaponPawn == None || WeaponPawn.bCollideActors || WeaponPawn.bRemoteControlled)
+						continue;
+
+					VictimInfo.Actor = WeaponPawn.Driver;
+					if (VictimInfo.Actor != None && VictimInfo.Actor != LastTouched && VictimInfo.Actor != HurtWall && !VictimInfo.Actor.bCollideActors && VictimInfo.Actor.Role == ROLE_Authority)
 					{
-						VictimInfo.Actor = ONSVehicle(TargetVehicle).WeaponPawns[j].Driver;
-
-						if (!ONSVehicle(TargetVehicle).WeaponPawns[j].bCollideActors && !ONSVehicle(TargetVehicle).WeaponPawns[j].bRemoteControlled && VictimInfo.Actor != None && VictimInfo.Actor != LastTouched && VictimInfo.Actor != HurtWall && !VictimInfo.Actor.bCollideActors && VictimInfo.Actor.Role == ROLE_Authority)
-						{
-							VictimInfo.HL = VictimInfo.Actor.Location;
-							Victims[Victims.Length] = VictimInfo;
-						}
+						VictimInfo.HL = VictimInfo.Actor.Location;
+						Victims[Victims.Length] = VictimInfo;
 					}
 				}
 			}
@@ -729,7 +739,8 @@ simulated function SpawnFlightEffects()
 			ProjEffects = Spawn(FlightParticleSystemBlue, Self);
 		else
 			ProjEffects = Spawn(FlightParticleSystem, Self);
-		ProjEffects.SetBase(Self);
+		if (ProjEffects != None)
+			ProjEffects.SetBase(Self);
 	}
 }
 
@@ -798,8 +809,9 @@ simulated function SpawnExplosionEffects(vector HitLocation, vector HitNormal)
 			{
 				EffectAttachActor = LastTouched;
 			}
-			else if (LastTouched != None)
+			else if (HurtWall != None && !HurtWall.bWorldGeometry)
 			{
+				// movers etc., but not BSP/LevelInfo
 				EffectAttachActor = HurtWall;
 			}
 
@@ -808,7 +820,7 @@ simulated function SpawnExplosionEffects(vector HitLocation, vector HitNormal)
 				if (!bAttachExplosionToVehicles)
 					EffectAttachActor = None;
 			}
-			else if (Pawn(LastTouched) != None)
+			else if (Pawn(EffectAttachActor) != None)
 			{
 				if (!bAttachExplosionToPawns)
 					EffectAttachActor = None;

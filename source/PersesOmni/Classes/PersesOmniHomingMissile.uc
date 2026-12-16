@@ -84,12 +84,10 @@ function SetHomingTarget(Actor NewTarget)
 {
 	if (HomingTarget != NewTarget)
 	{
-		if (Vehicle(HomingTarget) != None)
-			Vehicle(HomingTarget).NotifyEnemyLostLock();
-
+		// No NotifyEnemyLockedOn/LostLock: these missiles are fired every 1.25s and only home gently,
+		// so the vehicle lock-on beep and HUD warning would fire for every single missile.
+		// Bots still get ReceiveProjectileWarning() in Tick().
 		HomingTarget = NewTarget;
-		if (Vehicle(HomingTarget) != None)
-			Vehicle(HomingTarget).NotifyEnemyLockedOn();
 
 		bNoHomingTarget = (NewTarget == None);
 		if (HomingTarget != None)

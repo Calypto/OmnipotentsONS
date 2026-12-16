@@ -39,10 +39,16 @@ auto simulated state Flying
 		local PlayerController LocalPlayer;
 		local float ApproachSpeed;
 
-		if (Level.NetMode != NM_DedicatedServer && ProjEffects != None)
+		if (Level.NetMode == NM_DedicatedServer)
+		{
+			Disable('Tick'); // doppler pitch is client-side only
+			return;
+		}
+
+		if (ProjEffects != None)
 		{
 			LocalPlayer = Level.GetLocalPlayerController();
-			if (LocalPlayer != None)
+			if (LocalPlayer != None && LocalPlayer.ViewTarget != None)
 			{
 				ApproachSpeed = (Velocity + LocalPlayer.ViewTarget.Velocity) dot Normal(LocalPlayer.ViewTarget.Location - Location);
 				ProjEffects.SoundPitch = ProjEffects.default.SoundPitch * (DopplerStrength ** (ApproachSpeed / DopplerBaseSpeed));

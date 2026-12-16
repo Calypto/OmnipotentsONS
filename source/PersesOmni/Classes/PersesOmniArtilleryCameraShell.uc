@@ -316,9 +316,10 @@ simulated function Tick(float DeltaTime)
 			UpdateTargetLocation(HitLocation, HitNormal);
 			
 			TurretOwner = PersesOmniArtilleryTurret(Owner);
-			TurretOwner.PredictTarget();
+			if (TurretOwner != None)
+				TurretOwner.PredictTarget();
 			
-			if (Trajectory != None)
+			if (Trajectory != None && TurretOwner != None)
 			{
 				if (TurretOwner.FireCountdown <= 0 && vector(TurretOwner.WeaponFireRotation) dot vector(TurretOwner.TargetRotation) > 0.99)
 				{
