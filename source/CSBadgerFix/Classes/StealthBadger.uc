@@ -47,6 +47,7 @@ function SetInvisibility(bool bInvis)
 			Skins[0] = InvisibleMaterial;
 			WeaponPawns[0].Visibility = 0;
 			WeaponPawns[0].Gun.Skins[0] = InvisibleMaterial;
+			WeaponPawns[0].Gun.RepSkin = InvisibleMaterial;
 			Weapons[0].Skins[0] = InvisibleMaterial;
 			Weapons[0].RepSkin = InvisibleMaterial;
             //bDrawVehicleShadow=false;
@@ -62,6 +63,7 @@ function SetInvisibility(bool bInvis)
 			{
 	    	    Skins[0] = RedSkin;
 				WeaponPawns[0].Gun.Skins[0] = RedSkin;
+				WeaponPawns[0].Gun.RepSkin = RedSkin;
 				Weapons[0].Skins[0] = RedSkin;
 				Weapons[0].RepSkin = RedSkin;
 			}
@@ -69,6 +71,7 @@ function SetInvisibility(bool bInvis)
 			{
 	    	    Skins[0] = BlueSkin;
 				WeaponPawns[0].Gun.Skins[0] = BlueSkin;
+				WeaponPawns[0].Gun.RepSkin = BlueSkin;
 				Weapons[0].Skins[0] = BlueSkin;
 				Weapons[0].RepSkin = BlueSkin;
 			}
@@ -79,29 +82,26 @@ function SetInvisibility(bool bInvis)
 
 // PostNetReceive
 // Net clients receive bInvisible and update skins accordingly.
+// The weapons get their skins through RepSkin (set in SetInvisibility). The turret gun is
+// re-skinned here too, but only if it has arrived: on clients WeaponPawns is filled by
+// ONSWeaponPawn.PostNetReceive, which can run after this, and is emptied when the vehicle dies.
 simulated event PostNetReceive()
 {
+	local Material M;
+
 	if (bInvisible)
-	{
-		Skins[0] = InvisibleMaterial;
-		WeaponPawns[0].Gun.Skins[0] = InvisibleMaterial;
-//		Weapons[0].Skins[0] = InvisibleMaterial;
-	}
-	else
-	{
-	    if (Team == 0 && RedSkin != None)
-		{
-    	    Skins[0] = RedSkin;
-			WeaponPawns[0].Gun.Skins[0] = RedSkin;
-//			Weapons[0].Skins[0] = RedSkin;
-		}
-	    else if (Team == 1 && BlueSkin != None)
-		{
-    	    Skins[0] = BlueSkin;
-			WeaponPawns[0].Gun.Skins[0] = BlueSkin;
-//			Weapons[0].Skins[0] = BlueSkin;
-		}
-	}
+		M = InvisibleMaterial;
+	else if (Team == 0)
+		M = RedSkin;
+	else if (Team == 1)
+		M = BlueSkin;
+
+	if (M == None)
+		return;
+
+	Skins[0] = M;
+	if (WeaponPawns.Length > 0 && WeaponPawns[0].Gun != None)
+		WeaponPawns[0].Gun.Skins[0] = M;
 }
 
 // KDriverEnter
