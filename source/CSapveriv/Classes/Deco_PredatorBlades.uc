@@ -115,121 +115,67 @@ simulated function ClientSideTouch(Actor Other, Vector HitLocation)
 }
 
 
+// Traces one blade from the hub to its tip. Returns true if the blade broke.
+// Damage is only dealt where it counts (server/standalone): the blades are
+// RemoteRole=ROLE_None, so every client runs its own local copy, and there
+// Instigator is None (Pawn.PreBeginPlay doesn't run on clients).
+simulated function bool CheckBlade(name TipBone, vector BaseLoc, bool bServer)
+{
+    local vector HitLocation, HitNormal;
+    local Actor Victim;
+
+    Victim = Trace(HitLocation, HitNormal, GetBoneCoords(TipBone).Origin, BaseLoc);
+    if (Victim == None || !Victim.bBlockActors)
+        return false;
+
+    if (Pawn(Victim) != None && Vehicle(Victim) == None)
+    {
+        if (bServer)
+            Victim.TakeDamage(1000, Instigator, HitLocation, Velocity * 100, class'DamType_PredatorBlades');
+        return false;
+    }
+
+    BladeBreakOff();
+    if (bServer && Instigator != None)
+        Instigator.TakeDamage(BladeInstigatorDamage, Instigator, HitLocation, Velocity * 100, class'DamType_Crashed');
+    return true;
+}
+
 simulated function Tick(float DT)
 {
-    local coords BladeBaseCoords, BladeLTipCoords,BladeRTipCoords,BladeFTipCoords,BladeRearTipCoords;
-    local vector HitLocation, HitNormal;
-    local actor Victim;
+    local vector BaseLoc;
+    local bool bServer;
 
-    Super.Tick(DT);
-
-    // Left Blade System
-    if (Role == ROLE_Authority && !bLeftBladeBroke)
+    if (bLeftBladeBroke && bRightBladeBroke && bFrontBladeBroke && bRearBladeBroke)
     {
-        BladeBaseCoords = GetBoneCoords('BladeAttMain');
-        BladeLTipCoords = GetBoneCoords('LeftBlade');
-        Victim = Trace(HitLocation, HitNormal, BladeLTipCoords.Origin, BladeBaseCoords.Origin);
-
-        if (Victim != None && Victim.bBlockActors)
-        {
-            if (Victim.IsA('Pawn') && !Victim.IsA('Vehicle'))
-                Pawn(Victim).TakeDamage(1000, Instigator, HitLocation, Velocity * 100, class'DamType_PredatorBlades');
-            else
-            {
-                bLeftBladeBroke = True;
-                bClientLeftBladeBroke = True;
-                BladeBreakOff();
-                Instigator.TakeDamage(BladeInstigatorDamage, Instigator, HitLocation, Velocity * 100, class'DamType_Crashed');
-            }
-        }
-    }
-    if (Role < ROLE_Authority && bClientLeftBladeBroke)
-    {
-        bLeftBladeBroke = True;
-        bClientLeftBladeBroke = False;
-        BladeBreakOff();
+        Disable('Tick');
+        return;
     }
 
-    // Right Blade System
-    if (Role == ROLE_Authority && !bRightBladeBroke)
-    {
-        BladeBaseCoords = GetBoneCoords('BladeAttMain');
-        BladeRTipCoords = GetBoneCoords('RightBlade');
-        Victim = Trace(HitLocation, HitNormal, BladeRTipCoords.Origin, BladeBaseCoords.Origin);
+    bServer = (Level.NetMode != NM_Client);
+    BaseLoc = GetBoneCoords('BladeAttMain').Origin;
 
-        if (Victim != None && Victim.bBlockActors)
-        {
-            if (Victim.IsA('Pawn') && !Victim.IsA('Vehicle'))
-                Pawn(Victim).TakeDamage(1000, Instigator, HitLocation, Velocity * 100, class'DamType_PredatorBlades');
-            else
-            {
-                bRightBladeBroke = True;
-                bClientRightBladeBroke = True;
-                BladeBreakOff();
-                Instigator.TakeDamage(BladeInstigatorDamage, Instigator, HitLocation, Velocity * 100, class'DamType_Crashed');
-            }
-        }
-    }
-    if (Role < ROLE_Authority && bClientRightBladeBroke)
+    // a broken blade damages the vehicle, which may kill it and destroy us
+    if (!bLeftBladeBroke && CheckBlade('LeftBlade', BaseLoc, bServer))
     {
-        bRightBladeBroke = True;
-        bClientRightBladeBroke = False;
-        BladeBreakOff();
+        bLeftBladeBroke = true;
+        if (bDeleteMe)
+            return;
     }
-  // Front Blade System
-    if (Role == ROLE_Authority && !bFrontBladeBroke)
+    if (!bRightBladeBroke && CheckBlade('RightBlade', BaseLoc, bServer))
     {
-        BladeBaseCoords = GetBoneCoords('BladeAttMain');
-        BladeFTipCoords = GetBoneCoords('FrontBlade');
-        Victim = Trace(HitLocation, HitNormal, BladeFTipCoords.Origin, BladeBaseCoords.Origin);
-
-        if (Victim != None && Victim.bBlockActors)
-        {
-            if (Victim.IsA('Pawn') && !Victim.IsA('Vehicle'))
-                Pawn(Victim).TakeDamage(1000, Instigator, HitLocation, Velocity * 100, class'DamType_PredatorBlades');
-            else
-            {
-                bFrontBladeBroke = True;
-                bClientFrontBladeBroke = True;
-                BladeBreakOff();
-                Instigator.TakeDamage(BladeInstigatorDamage, Instigator, HitLocation, Velocity * 100, class'DamType_Crashed');
-            }
-        }
+        bRightBladeBroke = true;
+        if (bDeleteMe)
+            return;
     }
-    if (Role < ROLE_Authority && bClientFrontBladeBroke)
+    if (!bFrontBladeBroke && CheckBlade('FrontBlade', BaseLoc, bServer))
     {
-        bFrontBladeBroke = True;
-        bClientFrontBladeBroke = False;
-        BladeBreakOff();
+        bFrontBladeBroke = true;
+        if (bDeleteMe)
+            return;
     }
-
-    // Rear Blade System
-    if (Role == ROLE_Authority && !bRearBladeBroke)
-    {
-        BladeBaseCoords = GetBoneCoords('BladeAttMain');
-        BladeRearTipCoords = GetBoneCoords('BackBlade');
-        Victim = Trace(HitLocation, HitNormal, BladeRearTipCoords.Origin, BladeBaseCoords.Origin);
-
-        if (Victim != None && Victim.bBlockActors)
-        {
-            if (Victim.IsA('Pawn') && !Victim.IsA('Vehicle'))
-                Pawn(Victim).TakeDamage(1000, Instigator, HitLocation, Velocity * 100, class'DamType_PredatorBlades');
-            else
-            {
-                bRearBladeBroke = True;
-                bClientRearBladeBroke = True;
-                BladeBreakOff();
-                Instigator.TakeDamage(BladeInstigatorDamage, Instigator, HitLocation, Velocity * 100, class'DamType_Crashed');
-            }
-        }
-    }
-    if (Role < ROLE_Authority && bClientRearBladeBroke)
-    {
-        bRearBladeBroke = True;
-        bClientRearBladeBroke = False;
-        BladeBreakOff();
-    }
-
+    if (!bRearBladeBroke && CheckBlade('BackBlade', BaseLoc, bServer))
+        bRearBladeBroke = true;
 }
 
 simulated function BladeBreakOff()

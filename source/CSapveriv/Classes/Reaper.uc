@@ -765,7 +765,9 @@ simulated state CannonMode
 	   PlayerController(Controller).ReceiveLocalizedMessage(class'MSG_PredatorMessages', 1);
        SetActiveWeapon(0);
 
-       Weapons[0].PlayAnim('CannonOpen');
+       // Weapons is empty on non-driver clients
+       if (Weapons.Length > 0 && Weapons[0] != None)
+           Weapons[0].PlayAnim('CannonOpen');
 }
 
 simulated state Missilemode
@@ -785,7 +787,8 @@ simulated state Missilemode
     }
 Begin:
        reaperState=STATE_MISSILE;
-       Weapons[0].PlayAnim('CannonClose');
+       if (Weapons.Length > 0 && Weapons[0] != None)
+           Weapons[0].PlayAnim('CannonClose');
        PlaySound(Sound'IndoorAmbience.door5',SLOT_Interact,6*TransientSoundVolume,,TransientSoundRadius,,false);
        PlayAnim('CannonClose');
        sleep(2.0);
@@ -858,6 +861,8 @@ Begin:
 simulated function SetInvisibility(float time)
 {
     local int i,NumSkins;
+    local Weapon_ReaperCannon Cannon;
+
     bInvis = (time > 0.0);
 
     //Visibility is for AI control
@@ -878,6 +883,9 @@ simulated function SetInvisibility(float time)
 
     if(bOldInvis != bInvis)
     {
+        if(Weapons.Length > 0)
+            Cannon = Weapon_ReaperCannon(Weapons[0]);
+
         //if(bInvis && !bOldInvis) // Going invisible
         if(bInvis)
         {
@@ -892,22 +900,25 @@ simulated function SetInvisibility(float time)
                 Skins[i] = InvisMaterial;
             }
 
-            if(Weapons.length > 0)
-                Weapon_ReaperCannon(Weapons[0]).SetInvisable();
+            if(Cannon != None)
+                Cannon.SetInvisable();
 
             if (blades!=none)
                 blades.bHidden=true;
 
             //--RunningLights----------------------------
-            RightRunningLight.SetInvisable();
-            LeftRunningLight.SetInvisable();
-            BottomRunningLight.SetInvisable();
+            if ( RightRunningLight != none )
+                RightRunningLight.SetInvisable();
+            if ( LeftRunningLight != none )
+                LeftRunningLight.SetInvisable();
+            if ( BottomRunningLight != none )
+                BottomRunningLight.SetInvisable();
         }
         //else if(!bInvis && bOldInvis) // Going visible
         else
         {
-            if(Weapons.length > 0)
-                Weapon_ReaperCannon(Weapons[0]).SetVisable();
+            if(Cannon != None)
+                Cannon.SetVisable();
 
             if (blades!=none)
                 blades.bHidden=false;
@@ -955,6 +966,8 @@ simulated function float ChargeBar()
 simulated event PostNetReceive()
 {
     local int i,NumSkins;
+    local Weapon_ReaperCannon Cannon;
+
     if(bInvis != bOldInvis)
     {
         if(bInvis)
@@ -968,15 +981,24 @@ simulated event PostNetReceive()
                 Skins[i] = InvisMaterial;
             }
 
-            Weapon_ReaperCannon(Weapons[0]).SetInvisable();
+            // Weapons is empty on non-driver clients (bHidden replicates from the server anyway)
+            if (Weapons.Length > 0)
+            {
+                Cannon = Weapon_ReaperCannon(Weapons[0]);
+                if (Cannon != None)
+                    Cannon.SetInvisable();
+            }
 
             if (blades!=none)
                 blades.bHidden=true;
 
             //--RunningLights----------------------------
-            RightRunningLight.SetInvisable();
-            LeftRunningLight.SetInvisable();
-            BottomRunningLight.SetInvisable();
+            if ( RightRunningLight != none )
+                RightRunningLight.SetInvisable();
+            if ( LeftRunningLight != none )
+                LeftRunningLight.SetInvisable();
+            if ( BottomRunningLight != none )
+                BottomRunningLight.SetInvisable();
             bShowChargingBar=true;
 
         }

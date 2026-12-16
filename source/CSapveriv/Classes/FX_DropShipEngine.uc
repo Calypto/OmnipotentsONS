@@ -62,4 +62,7 @@ defaultproperties
      End Object
      Emitters(1)=SpriteEmitter'CSAPVerIV.FX_DropShipEngine.SpriteEmitter1'
 
+     // cosmetic: spawned locally on each rendering machine by DropShipKarma.SetTrailFX
+     RemoteRole=ROLE_None
+
 }

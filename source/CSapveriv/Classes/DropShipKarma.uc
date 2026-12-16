@@ -166,61 +166,55 @@ function Died(Controller Killer, class<DamageType> damageType, vector HitLocatio
 	Super.Died(Killer, damageType, HitLocation);
 }
 
+// Engine FX are cosmetic and spawned locally (see SetTrailFX)
+simulated function DestroyEngines()
+{
+    if (LeftEngine == None)
+        return;
+
+    LeftEngine.Destroy();
+    LeftEngineB.Destroy();
+    RightEngine.Destroy();
+    RightEngineB.Destroy();
+    LREngineA.Destroy();
+    LREngineB.Destroy();
+    RREngineA.Destroy();
+    RREngineB.Destroy();
+    LSideEngineA.Destroy();
+    LSideEngineB.Destroy();
+    LSideEngineC.Destroy();
+    RSideEngineA.Destroy();
+    RSideEngineB.Destroy();
+    RSideEngineC.Destroy();
+
+    LeftEngine = None;
+    LeftEngineB = None;
+    RightEngine = None;
+    RightEngineB = None;
+    LREngineA = None;
+    LREngineB = None;
+    RREngineA = None;
+    RREngineB = None;
+    LSideEngineA = None;
+    LSideEngineB = None;
+    LSideEngineC = None;
+    RSideEngineA = None;
+    RSideEngineB = None;
+    RSideEngineC = None;
+}
+
+// the skeletal mesh (and its engine bones) is swapped for the wreck
+simulated event DestroyAppearance()
+{
+    DestroyEngines();
+    Super.DestroyAppearance();
+}
+
 simulated event Destroyed()
 {
     local int i;
 
-    if(LeftEngine!=None)
-        LeftEngine.Destroy();
-    if(LeftEngineB!=None)
-        LeftEngineB.Destroy();
-    if(RightEngine!=None)
-        RightEngine.Destroy();
-    if(RightEngineB!=None)
-        RightEngineB.Destroy();
-    if(LREngineA!=None)
-        LREngineA.Destroy();
-    if(LREngineB!=None)
-        LREngineB.Destroy();
-    if(RREngineA!=None)
-        RREngineA.Destroy();
-    if(RREngineB!=None)
-        RREngineB.Destroy();
-    if(LSideEngineA!=None)
-        LSideEngineA.Destroy();
-    if(LSideEngineB!=None)
-        LSideEngineB.Destroy();
-    if(LSideEngineC!=None)
-        LSideEngineC.Destroy();
-    if(RSideEngineA!=None)
-        RSideEngineA.Destroy();
-    if(RSideEngineB!=None)
-        RSideEngineB.Destroy();
-    if(RSideEngineC!=None)
-        RSideEngineC.Destroy();
-
-/*
-    if(LeftEngine!=none)
-    {
-        LeftEngine.Destroy();
-        LeftEngineB.Destroy();
-        RightEngine.Destroy();
-        RightEngineB.Destroy();
-
-        LREngineA.Destroy();
-        LREngineB.Destroy();
-        RREngineA.Destroy();
-        RREngineB.Destroy();
-
-        LSideEngineA.Destroy();
-        LSideEngineB.Destroy();
-        LSideEngineC.Destroy();
-
-        RSideEngineA.Destroy();
-        RSideEngineB.Destroy();
-        RSideEngineC.Destroy();
-    }
-    */
+    DestroyEngines();
 
     if (NewAttachVehicle != None )
         EjectVehicle();
@@ -347,21 +341,11 @@ simulated function Tick(float DeltaTime)
         }
     }
 
-    if( VSize(Velocity)< 1000)
+    // side engine FX only exist on machines that render
+    if (Level.NetMode != NM_DedicatedServer && bHoverThrustersOn != (VSize(Velocity) < 1000))
     {
-        if(bHoverThrustersOn==false)
-        {
-            bHoverThrustersOn=true;
-            HoverThrusters();
-        }
-    }
-    else
-    {
-        if(bHoverThrustersOn==True)
-        {
-            bHoverThrustersOn=False;
-            HoverThrusters();
-        }
+        bHoverThrustersOn = !bHoverThrustersOn;
+        HoverThrusters();
     }
 }
 
@@ -665,9 +649,16 @@ function bool PlaceExitingDriver()
 
 simulated function SetTrailFX()
 {
-	// Trail FX
-	if ( RightEngine==None && Health>0 && Role == ROLE_Authority)
+    // Trail FX: cosmetic, so each rendering machine spawns its own
+    // (FX_DropShipEngine is RemoteRole=ROLE_None)
+    if (Level.NetMode == NM_DedicatedServer)
+        return;
+
+    if (LeftEngine == None)
     {
+        if (Health <= 0)
+            return;
+
         LeftEngine = Spawn(class'FX_DropShipEngine',Self);
         AttachToBone(LeftEngine, 'LEngineA');
         LeftEngineB = Spawn(class'FX_DropShipEngine',Self);
@@ -733,16 +724,12 @@ simulated function SetTrailFX()
         LREngineB.SetVisable();
         RREngineA.SetVisable();
         RREngineB.SetVisable();
-
-        LSideEngineA.SetVisable();
-        LSideEngineB.SetVisable();
-        LSideEngineC.SetVisable();
-
-        RSideEngineA.SetVisable();
-        RSideEngineB.SetVisable();
-        RSideEngineC.SetVisable();
     }
+
+    // side engines follow the hover state
+    HoverThrusters();
 }
+
 simulated function UnSetTrailFX()
 {
     if(LeftEngine!=none)
@@ -788,29 +775,26 @@ simulated function UnSetTrailFX()
 
 simulated event HoverThrusters()
 {
-    if(bHoverThrustersOn==False)
+    if (RSideEngineA == None)
+        return;
+
+    if (bHoverThrustersOn && bDriving)
     {
-        if(RSideEngineA!=none)
-        {
-            RSideEngineA.SetInvisable();
-            RSideEngineB.SetInvisable();
-            RSideEngineC.SetInvisable();
-            LSideEngineA.SetInvisable();
-            LSideEngineB.SetInvisable();
-            LSideEngineC.SetInvisable();
-        }
+        RSideEngineA.SetVisable();
+        RSideEngineB.SetVisable();
+        RSideEngineC.SetVisable();
+        LSideEngineA.SetVisable();
+        LSideEngineB.SetVisable();
+        LSideEngineC.SetVisable();
     }
     else
     {
-        if(RSideEngineA!=none)
-        {
-            RSideEngineA.SetVisable();
-            RSideEngineB.SetVisable();
-            RSideEngineC.SetVisable();
-            LSideEngineA.SetVisable();
-            LSideEngineB.SetVisable();
-            LSideEngineC.SetVisable();
-        }
+        RSideEngineA.SetInvisable();
+        RSideEngineB.SetInvisable();
+        RSideEngineC.SetInvisable();
+        LSideEngineA.SetInvisable();
+        LSideEngineB.SetInvisable();
+        LSideEngineC.SetInvisable();
     }
 }
 
