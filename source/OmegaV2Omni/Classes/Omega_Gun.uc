@@ -46,20 +46,20 @@ simulated event FlashMuzzleFlash()
 {
 	super.FlashMuzzleFlash();
 
-	if ( Level.NetMode != NM_DedicatedServer )
+	// Primary fire recoil shake. Only the local pilot can be shaken, so skip
+	// everyone else (and a not-yet/no-longer replicated Instigator).
+	// No PlayAnim: the PlasmaGun mesh has no 'Fire' sequence.
+	if ( Level.NetMode != NM_DedicatedServer && BeamCount != OldBeamCount && !bIsAltFire
+		&& Instigator != None && Instigator.IsLocallyControlled() )
 	{
-		if ( !IsAltFire() && BeamCount != OldBeamCount )
-		{
-			OldBeamCount = BeamCount;
-			PlayAnim('Fire', 0.5, 0);
-			super.ShakeView();
-		}
+		OldBeamCount = BeamCount;
+		super.ShakeView();
 	}
 }
 
 simulated function bool IsAltFire()
 {
-	if ( Instigator.IsLocallyControlled() )
+	if ( Instigator != None && Instigator.IsLocallyControlled() )
 		return bIsAltFire;
 
 	return bFireMode;
