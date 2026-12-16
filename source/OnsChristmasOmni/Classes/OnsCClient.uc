@@ -59,6 +59,7 @@ defaultproperties
      DebugLogFlags_Called_Tick=32
      DebugLogFlags_Called_Timer=64
      DebugLogFlags_Called_CheckReplacement=128
+     bAlwaysRelevant=False
      bOnlyRelevantToOwner=True
      NetPriority=3.000000
 }
