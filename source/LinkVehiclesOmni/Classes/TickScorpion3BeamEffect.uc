@@ -16,26 +16,21 @@ replication
 		TickScorp3Gun;
 }
 
+// TickScorp3Gun is None on a client until the gun actor (and the reference to it) has replicated,
+// and stays None while the vehicle isn't relevant. Until then the beam starts at the server's
+// replicated StartEffect, which the server never sends to the driver, so the driver uses the vehicle.
 simulated function SetBeamLocation()
 {
-
-	if ( Level.NetMode == NM_DedicatedServer )
-    {
-		TickScorp3Gun.CalcWeaponFire();
-        StartEffect = TickScorp3Gun.WeaponFireLocation;
-        SetLocation( StartEffect );
-        return;
-    }
-    if ( Instigator == None )
-    {
-        SetLocation( StartEffect );
-    }
-	else
+	if ( TickScorp3Gun != None )
 	{
 		TickScorp3Gun.CalcWeaponFire();
-	    StartEffect = TickScorp3Gun.WeaponFireLocation;
-        SetLocation( StartEffect );
+		StartEffect = TickScorp3Gun.WeaponFireLocation;
+		SetLocation( StartEffect );
 	}
+	else if ( Instigator != None && Instigator.IsLocallyControlled() )
+		SetLocation( Instigator.Location );
+	else
+		SetLocation( StartEffect );
 	/*
     else
     {
@@ -62,18 +57,20 @@ simulated function SetBeamLocation()
 
 simulated function Vector SetBeamRotation()
 {
-    if ( (Instigator != None) && PlayerController(Instigator.Controller) != None )
-        SetRotation( TickScorp3Gun.WeaponFireRotation);
-    else
-        SetRotation( TickScorp3Gun.WeaponFireRotation );
-	//LOG("EndEffectBeam:"$EndEffect);
-	 mSpawnVecA = EndEffect;
-	return Normal(EndEffect - Location);
+	local vector BeamDir;
+
+	BeamDir = Normal(EndEffect - Location);
+	if ( TickScorp3Gun != None )
+		SetRotation( TickScorp3Gun.WeaponFireRotation );
+	else
+		SetRotation( Rotator(BeamDir) );	// no gun yet (see SetBeamLocation): aim at the beam's end
+	mSpawnVecA = EndEffect;
+	return BeamDir;
 }
 
 simulated function Tick(float dt)
 {
-    local float LocDiff, RotDiff, WiggleMe,ls;
+    local float LocDiff, RotDiff, WiggleMe,ls, Scale;
     local int c, n;
     local Vector BeamDir, HitLocation, HitNormal;
     local actor HitActor;
@@ -106,14 +103,21 @@ simulated function Tick(float dt)
 				Sparks = Spawn(class'TickScorp3SparksPurple', self);
 		}
 	}
-    ls = class'LinkFire'.default.LinkScale[Min(Links,5)];
-
     if ( Links != OldLinks || LinkColor != OldLinkColor || MuzFlash != OldMuzFlash )
     {
-        // beam size
-        mSizeRange[0] = default.mSizeRange[0] * TickScorp3Gun.CurrDrawScale*2 * (ls*0.6 + 1);
+        ls = class'LinkFire'.default.LinkScale[Min(Links,5)];
+        // The gun copies its size from the vehicle; both replicate it. Use the vehicle's while the gun hasn't arrived.
+        if ( TickScorp3Gun != None )
+            Scale = TickScorp3Gun.CurrDrawScale;
+        else if ( TickScorpion3Omni(Instigator) != None )
+            Scale = TickScorpion3Omni(Instigator).CurrDrawScale;
+        else
+            Scale = 1.0;
 
-        mWaveShift = default.mWaveShift * TickScorp3Gun.CurrDrawScale*2 * (ls*0.6 + 1);
+        // beam size
+        mSizeRange[0] = default.mSizeRange[0] * Scale*2 * (ls*0.6 + 1);
+
+        mWaveShift = default.mWaveShift * Scale*2 * (ls*0.6 + 1);
 
         // create/destroy children
         NumChildren = Min(Links+1, MAX_CHILDREN);
@@ -126,7 +130,7 @@ simulated function Tick(float dt)
 					if ( Child[c] == None )
 						Child[c] = Spawn(class'TickScorpion3BeamChild', self);
 
-					Child[c].mSizeRange[0] = (2.0 * TickScorp3Gun.CurrDrawScale) + 4.0 * (NumChildren - c);
+					Child[c].mSizeRange[0] = (2.0 * Scale) + 4.0 * (NumChildren - c);
 				}
 				else if ( Child[c] != None )
 					Child[c].Destroy();
@@ -167,8 +171,8 @@ simulated function Tick(float dt)
 
 		if ( MuzFlash != None )
 		{
-			MuzFlash.mSizeRange[0] = MuzFlash.default.mSizeRange[0] * TickScorp3Gun.CurrDrawScale * (ls*0.5 + 1);
-			MuzFlash.mSizeRange[1] = MuzFlash.mSizeRange[0] * TickScorp3Gun.CurrDrawScale;
+			MuzFlash.mSizeRange[0] = MuzFlash.default.mSizeRange[0] * Scale * (ls*0.5 + 1);
+			MuzFlash.mSizeRange[1] = MuzFlash.mSizeRange[0] * Scale;
 		}
 
         LightBrightness = 180 + 40*ls;

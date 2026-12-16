@@ -12,26 +12,21 @@ replication
 		VampTankGun;
 }
 
+// VampTankGun is None on a client until the gun actor (and the reference to it) has replicated,
+// and stays None while the vehicle isn't relevant. Until then the beam starts at the server's
+// replicated StartEffect, which the server never sends to the driver, so the driver uses the vehicle.
 simulated function SetBeamLocation()
 {
-
-	if ( Level.NetMode == NM_DedicatedServer )
-    {
-		VampTankGun.CalcWeaponFire();
-        StartEffect = VampTankGun.WeaponFireLocation;
-        SetLocation( StartEffect );
-        return;
-    }
-    if ( Instigator == None )
-    {
-        SetLocation( StartEffect );
-    }
-	else
+	if ( VampTankGun != None )
 	{
 		VampTankGun.CalcWeaponFire();
-	    StartEffect = VampTankGun.WeaponFireLocation;
-        SetLocation( StartEffect );
+		StartEffect = VampTankGun.WeaponFireLocation;
+		SetLocation( StartEffect );
 	}
+	else if ( Instigator != None && Instigator.IsLocallyControlled() )
+		SetLocation( Instigator.Location );
+	else
+		SetLocation( StartEffect );
 	/*
     else
     {
@@ -65,13 +60,15 @@ simulated function  SetBeamSize(int NumLinks)
 
 simulated function Vector SetBeamRotation()
 {
-    if ( (Instigator != None) && PlayerController(Instigator.Controller) != None )
-        SetRotation( VampTankGun.WeaponFireRotation);
-    else
-        SetRotation( VampTankGun.WeaponFireRotation );
-	//LOG("EndEffectBeam:"$EndEffect);
-	 mSpawnVecA = EndEffect;
-	return Normal(EndEffect - Location);
+	local vector BeamDir;
+
+	BeamDir = Normal(EndEffect - Location);
+	if ( VampTankGun != None )
+		SetRotation( VampTankGun.WeaponFireRotation );
+	else
+		SetRotation( Rotator(BeamDir) );	// no gun yet (see SetBeamLocation): aim at the beam's end
+	mSpawnVecA = EndEffect;
+	return BeamDir;
 }
 
 simulated function Tick(float dt)
