@@ -10,32 +10,27 @@ replication
 		LampGun, bLeftBeam;
 }
 
+// LampGun is None on a client until the gun actor (and the reference to it) has replicated,
+// and stays None while the vehicle isn't relevant. Until then the beam starts at the server's
+// replicated StartEffect, which the server never sends to the driver, so the driver uses the vehicle.
+// StartEffect is the gun's centre; clients split it into the left and right beams by BeamOffset
+// (a fixed default, so it is read from the class and needs no gun).
 simulated function SetBeamLocation()
 {
-
-	if ( Level.NetMode == NM_DedicatedServer )
-    {
-		    LampGun.CalcWeaponFire();
-	       StartEffect = LampGun.WeaponFireLocation; 
-        SetLocation( StartEffect );
-        return;
-    }
-    if ( Instigator == None )
-    {
-        SetLocation( StartEffect );
-    }
-	else
+	if ( LampGun != None )
 	{
 		LampGun.CalcWeaponFire();
-		if (bLeftBeam) {
-		 		StartEffect = LampGun.WeaponFireLocation - Abs(LampGun.BeamOffset)*Vect(0,1,0);
-    }
-      else {
-    	   StartEffect = LampGun.WeaponFireLocation + Abs(LampGun.BeamOffset)*Vect(0,1,0);
-    }
-    
-	  SetLocation( StartEffect );
+		StartEffect = LampGun.WeaponFireLocation;
 	}
+	else if ( Instigator != None && Instigator.IsLocallyControlled() )
+		StartEffect = Instigator.Location;
+
+	if ( Level.NetMode == NM_DedicatedServer )
+		SetLocation( StartEffect );
+	else if ( bLeftBeam )
+		SetLocation( StartEffect - class'LampreyFlyingGun'.default.BeamOffset*Vect(0,1,0) );
+	else
+		SetLocation( StartEffect + class'LampreyFlyingGun'.default.BeamOffset*Vect(0,1,0) );
 	/*
     else
     {
@@ -69,13 +64,15 @@ simulated function  SetBeamSize(int NumLinks)
 
 simulated function Vector SetBeamRotation()
 {
-    if ( (Instigator != None) && PlayerController(Instigator.Controller) != None )
-        SetRotation( LampGun.WeaponFireRotation);
-    else
-        SetRotation( LampGun.WeaponFireRotation );
-	//LOG("EndEffectBeam:"$EndEffect);
-	 mSpawnVecA = EndEffect;
-	return Normal(EndEffect - Location);
+	local vector BeamDir;
+
+	BeamDir = Normal(EndEffect - Location);
+	if ( LampGun != None )
+		SetRotation( LampGun.WeaponFireRotation );
+	else
+		SetRotation( Rotator(BeamDir) );	// no gun yet (see SetBeamLocation): aim at the beam's end
+	mSpawnVecA = EndEffect;
+	return BeamDir;
 }
 
 simulated function Tick(float dt)

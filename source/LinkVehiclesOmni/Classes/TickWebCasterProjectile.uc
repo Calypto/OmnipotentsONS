@@ -221,7 +221,10 @@ state Stuck
 
 		if (StuckActor != None)
 		{
-			StuckActor.TakeDamage(0, Instigator, Location, Mass * Velocity, MyDamageType);
+			// Server only: damage is server business. On a client a Karma vehicle's TakeDamage reads
+			// Level.Game (None there), and the push it applies is overwritten by the server's physics.
+			if (Role == ROLE_Authority)
+				StuckActor.TakeDamage(0, Instigator, Location, Mass * Velocity, MyDamageType);
 			LastTouched = StuckActor;
 			SetBase(StuckActor);
 		}
