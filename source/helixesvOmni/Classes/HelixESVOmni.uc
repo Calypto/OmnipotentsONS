@@ -70,8 +70,8 @@ var bool bFreelanceStart;
 //  Item options
 var name ShieldPickupBone, HealthPickupBone, LinkGunPickupBone, LinkAmmoBone1 ;    //bone names
 var name LinkAmmoBone2, LinkAmmoBone3, FlakAmmoBone, RocketAmmoBone ;
-var Pickup a,b,c ;
-var UTAmmoPickup d,e,f,g,h ;
+// var Pickup a,b,c ;              // only used by the commented-out PostNetBeginPlay below
+// var UTAmmoPickup d,e,f,g,h ;
 var float aCurrentSpin, bCurrentSpin ;                                            //Pickup Spins
 //-------------------------------------------------------------------------------------------------
 //  Rear door options
@@ -345,19 +345,9 @@ simulated function Destroyed()
 			StreamerEffect[i].Destroy();
 		StreamerEffect.Length = 0;
 
-// moved this if from above the Trail/Streamer effects.
-    if(Level.NetMode != NM_DedicatedServer)
-	{  //Remove Pickups
-        a.destroy() ;        
-        b.destroy() ;
-        c.destroy() ;
-        d.destroy() ;
-        e.destroy() ;
-        f.destroy() ;
-        g.destroy() ;
-        h.destroy() ;
-
-        }
+	// Pickups a-h are never spawned (their PostNetBeginPlay spawn code is commented out),
+	// so there is nothing to destroy here. If that code is re-enabled, restore the a-h vars
+	// and destroy them here with != None guards.
 Super.Destroyed();
 
 }
@@ -459,7 +449,6 @@ simulated function Tick(float DeltaTime)
 	local vector RelVel;
 	local bool NewStreamerActive, bIsBehindView;
 	local PlayerController PC;
-	local int 		Yaw;
 	local actor		HitActor;
 	local vector	HitLocation, HitNormal;
 	local float GroundDist;
