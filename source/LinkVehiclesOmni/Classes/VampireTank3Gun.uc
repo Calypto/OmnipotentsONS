@@ -54,6 +54,8 @@ replication
 {
     reliable if (Role == ROLE_Authority)
 		bIsFiring;
+	reliable if (Role == ROLE_Authority)
+		ClientAltFired;
 }
 
 /*
@@ -789,6 +791,9 @@ event bool AttemptFire(Controller C, bool bAltFire)
 
         Instigator.MakeNoise(1.0);
         AltFireCountdown = AltFireInterval;
+        // Only the server sets the countdown; tell a remote driver so their charge bar can run.
+        if (PlayerController(C) != None && NetConnection(PlayerController(C).Player) != None)
+            ClientAltFired();
         AltFire(C);
         AimLockReleaseTime = Level.TimeSeconds + AltFireCountdown * FireIntervalAimLock;
 
@@ -798,6 +803,13 @@ event bool AttemptFire(Controller C, bool bAltFire)
     return False;
 }
 
+
+// Server -> owning client: start the local shockwave cooldown that drives ChargeBar().
+// The client-side InstantFireMode Tick counts it down.
+simulated function ClientAltFired()
+{
+	AltFireCountdown = AltFireInterval;
+}
 
 simulated function float ChargeBar()
 {
