@@ -116,35 +116,14 @@ simulated event SetInitialState()
 		Disable('Tick');
 }
 
-function ModifyPlayer(Pawn Other)
-{
-	local OnsChristmasHat Hat;
-
-	if ( ( unrealPawn(Other) !=none ) && ( bUseCaps ) )
-		{
-		Hat = spawn(class'OnsChristmasHat', Other,,location,rotation);
-		if ( Hat != None )
-			{
-			Hat.AttachTo(Other);
-			Hat.bTerminate = False;
-			}
-		}
-
-	if ( NextMutator != None )
-		NextMutator.ModifyPlayer(Other);
-}
+// The Santa hats are client-side (OnsCHats, spawned in Timer): no ModifyPlayer needed.
 
 simulated function Reset()
 {
-local OnsChristmasHat Hat;
-
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
 		Log( "****"@ModuleName$".Reset: Called" );
 
 	Super.Reset();
-
-	ForEach DynamicActors(Class'OnsChristmasHat', Hat)
-		Hat.bTerminate = True;
 
 	// The tree work below is Onslaught-only (Timer and Tick need an ONSOnslaughtGame).
 	if ( !bActive )
@@ -165,7 +144,6 @@ local bool				bSwap;
 local ONSOnslaughtGame	cONSOnslaughtGame;
 local ONSPowerCore		cONSPowerCoreRed, cONSPowerCoreBlue;
 local Mutator M;
-local OnsChristmasHat Hat;
 
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_Timer ) )
 		Log( "****"@ModuleName$".Timer: Called" );
@@ -192,11 +170,10 @@ local OnsChristmasHat Hat;
 				}
 			}
 
-		if ( ! bUseCaps )
-			{
-			ForEach DynamicActors(Class'OnsChristmasHat', Hat)
-				Hat.bTerminate = True;
-			}
+		// Spawned once the other hat mutators are ruled out, so it never has to be taken back
+		// (it is bNetTemporary: clients would never hear of its removal).
+		if ( bUseCaps )
+			Spawn(class'OnsCHats');
 
 		if ( ! bActive )	// not Onslaught
 			{
