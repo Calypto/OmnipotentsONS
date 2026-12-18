@@ -108,17 +108,48 @@ simulated function PostBeginPlay()
 	Dir = Vector(Rotation);
     Velocity = AirSpeed * Dir;
     Acceleration = Velocity;
+	// The smoke trail is team colored, so it is spawned once the team is known:
+	// in PossessedBy on a listen server / offline, in PostNetBeginPlay on clients.
+}
 
-	if ( Level.NetMode != NM_DedicatedServer)
+// Spawns the team colored smoke trail (stock trail when there is no team).
+simulated function SpawnTeamTrail()
+{
+	local class<RedeemerTrail> TrailClass;
+
+	if ( SmokeTrail != None || bHidden || Level.NetMode == NM_DedicatedServer )
+		return;
+
+	TrailClass = class'RedeemerTrail';
+	if ( PlayerReplicationInfo != None && PlayerReplicationInfo.Team != None )
 	{
-		SmokeTrail = Spawn(class'RedeemerTrail',self,,Location - 40 * Dir);
-		SmokeTrail.SetBase(self);
+		if ( PlayerReplicationInfo.Team.TeamIndex == 0 )
+			TrailClass = class'ArbalestWarheadTrailRed';
+		else if ( PlayerReplicationInfo.Team.TeamIndex == 1 )
+			TrailClass = class'ArbalestWarheadTrailBlue';
 	}
+
+	SmokeTrail = Spawn(TrailClass, self,, Location - 40 * vector(Rotation));
+	if ( SmokeTrail != None )
+		SmokeTrail.SetBase(self);
+}
+
+// Server side: the launcher possesses the warhead right after spawning it, which
+// is the first point PlayerReplicationInfo (and so the team) is set.
+function PossessedBy(Controller C)
+{
+	Super.PossessedBy(C);
+	SpawnTeamTrail();
 }
 
 simulated function PostNetBeginPlay()
 {
 	Super.PostNetBeginPlay();
+
+	// Clients: possession happens in the spawn tick, so PlayerReplicationInfo
+	// arrives with the initial bunch, before this event.
+	if ( Role < ROLE_Authority )
+		SpawnTeamTrail();
 
 	if ( PlayerController(Controller) != None )
 	{
