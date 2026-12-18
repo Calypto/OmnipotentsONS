@@ -347,12 +347,18 @@ simulated function DrawHUD(Canvas Canvas)
    	}
    	Canvas.ColorModulate = SavedCM;
 
-	PC = PlayerController(Controller);
+	// Use the local viewer, not our Controller: DrawHUD runs for whoever has us as
+	// ViewTarget (spectators, teammates), and Pawn.Controller is only replicated to
+	// the owner, so it is None on their clients (and briefly on the pilot's own).
+	if ( Canvas.Viewport != None )
+		PC = Canvas.Viewport.Actor;
+	if ( PC == None || PC.MyHud == None )
+		return;
 
 	if ( Class == class'ArbalestGuidedWarhead' || Class == class'ArbalestMEGAGuidedWarhead' )
 	{
 		V = ArbalestNova(OldPawn);
-		if ( PC != None && V != None && V.Class == class'ArbalestNova' && V.Weapons.Length > 0 && V.Weapons[0] != None )
+		if ( V != None && V.Class == class'ArbalestNova' && V.Weapons.Length > 0 && V.Weapons[0] != None )
 		{
 			W = ArbalestRocketLauncherNova(V.Weapons[0]);
 			H = HudCDeathmatch(PC.MyHud);

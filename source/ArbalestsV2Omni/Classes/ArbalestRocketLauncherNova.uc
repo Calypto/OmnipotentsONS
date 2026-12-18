@@ -93,90 +93,60 @@ state ProjectileFireMode
 	{
 		local ArbalestRocketNovaPrime R;
 		local float BestAim, BestDist;
-	   	local ArbalestGuidedWarhead M;
-	    	local PlayerController Possessor;
-		local rotator MissileRot;
+		local ArbalestGuidedWarhead M;
+		local PlayerController Possessor;
+		local ArbalestNova V;
 
-		if (firemode==1)
+		// Guided warheads need a human to steer them. Bots fall back to the homing
+		// rockets (and don't use up the MEGA-Deemer): an unpossessed warhead would
+		// just blow up right above the vehicle on its first Tick.
+		Possessor = PlayerController(C);
+		if (Possessor == None || (firemode != 2 && firemode != 3))
 		{
-
 			R = ArbalestRocketNovaPrime(SpawnProjectile(ProjectileClass, False));
 			if (R != None)
 			{
-				if (AIController(C) != None)
-				   	R.HomingTarget = C.Enemy;
+				if (Possessor == None)
+					R.HomingTarget = C.Enemy;
 				else
 				{
 					BestAim = LockAim;
 					R.HomingTarget = C.PickTarget(BestAim, BestDist, vector(WeaponFireRotation), WeaponFireLocation, MaxLockRange);
 				}
 			}
+			return;
 		}
-		if (Firemode==2)
+
+		if (firemode == 2)
+			M = Spawn(Class'ArbalestGuidedWarhead', Self,, Location + vect(0,0,256), C.Rotation);
+		else if (canFireMEGADeemer)
 		{
-        		MissileRot=C.Rotation;
-        		M = Spawn(Class'ArbalestGuidedWarhead',Self,,Location+Vect(0,0,256),MissileRot);
-
-			if (M != None)
-			{
-				M.OldPawn = Instigator;
-				if (ArbalestNova(Instigator) != None)
-				{
-					ArbalestNova(Instigator).SavedCameraRotation = C.Rotation;
-					ArbalestNova(Instigator).CameraRestoreCount++;
-				}
-				Possessor = PlayerController(Instigator.Controller);
-				//M.PlaySound(FireSound);
-				Possessor = PlayerController(Instigator.Controller);
-				Possessor.bAltFire = 0;
-				if ( Possessor != None )
-				{
-					if ( Instigator.InCurrentCombo() )
-						Possessor.Adrenaline = 0;
-					Possessor.UnPossess();
-					Instigator.SetOwner(Possessor);
-					Instigator.PlayerReplicationInfo = Possessor.PlayerReplicationInfo;
-					Possessor.Possess(M);
-				}
-				M.Velocity = M.AirSpeed * Vector(M.Rotation);
-				M.Acceleration = M.Velocity;
-				M.MyTeam = Possessor.PlayerReplicationInfo.Team;
-			}
-
-		}
-		if (Firemode==3 && canFireMEGADeemer)
-		{
-        		MissileRot=C.Rotation;
-        		M = Spawn(Class'ArbalestMEGAGuidedWarhead',Self,,Location+Vect(0,0,256),MissileRot);
-
-			if (M != None)
-			{
-				M.OldPawn = Instigator;
-				if (ArbalestNova(Instigator) != None)
-				{
-					ArbalestNova(Instigator).SavedCameraRotation = C.Rotation;
-					ArbalestNova(Instigator).CameraRestoreCount++;
-				}
-				//M.PlaySound(FireSound);
-				Possessor = PlayerController(Instigator.Controller);
-				Possessor.bAltFire = 0;
-				if ( Possessor != None )
-				{
-					if ( Instigator.InCurrentCombo() )
-						Possessor.Adrenaline = 0;
-					Possessor.UnPossess();
-					Instigator.SetOwner(Possessor);
-					Instigator.PlayerReplicationInfo = Possessor.PlayerReplicationInfo;
-					Possessor.Possess(M);
-				}
-				M.Velocity = M.AirSpeed * Vector(M.Rotation);
-				M.Acceleration = M.Velocity;
-				M.MyTeam = Possessor.PlayerReplicationInfo.Team;
-			}
-			canFireMEGADeemer=false;
+			M = Spawn(Class'ArbalestMEGAGuidedWarhead', Self,, Location + vect(0,0,256), C.Rotation);
+			canFireMEGADeemer = false;
 			MEGADeemerSecondsLeft = int(MEGADeemerReload);
 			SetTimer(1.0, true);
 		}
+		if (M == None)
+			return;
+
+		M.OldPawn = Instigator;
+		V = ArbalestNova(Instigator);
+		if (V != None)
+		{
+			V.SavedCameraRotation = C.Rotation;
+			V.CameraRestoreCount++;
+		}
+		Possessor.bAltFire = 0;
+		if (Instigator.InCurrentCombo())
+			Possessor.Adrenaline = 0;
+		Possessor.UnPossess();
+		Instigator.SetOwner(Possessor);
+		Instigator.PlayerReplicationInfo = Possessor.PlayerReplicationInfo;
+		Possessor.Possess(M);
+		M.Velocity = M.AirSpeed * vector(M.Rotation);
+		M.Acceleration = M.Velocity;
+		if (Possessor.PlayerReplicationInfo != None)
+			M.MyTeam = Possessor.PlayerReplicationInfo.Team;
 	}
 
 	function AltFire(Controller C)

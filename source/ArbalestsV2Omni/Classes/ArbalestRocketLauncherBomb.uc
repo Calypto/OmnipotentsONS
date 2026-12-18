@@ -75,113 +75,60 @@ state ProjectileFireMode
 	{
 		local ArbalestRocketBombPrime R;
 		local float BestAim, BestDist;
-	   	local ArbalestGuidedWarhead M;
-	    	local PlayerController Possessor;
-		local rotator MissileRot;
+		local ArbalestGuidedWarhead M;
+		local PlayerController Possessor;
+		local class<ArbalestGuidedWarhead> WarheadClass;
+		local ArbalestBomb V;
 
-		if (firemode==1)
+		// Guided warheads need a human to steer them. Bots (or a player-less fire)
+		// fall back to the homing rockets: an unpossessed warhead would just blow up
+		// right above the vehicle on its first Tick.
+		Possessor = PlayerController(C);
+		if (firemode == 2)
+			WarheadClass = Class'ArbalestGuidedWarhead';
+		else if (firemode == 3)
+			WarheadClass = Class'ArbalestIncendiaryGuidedWarhead';
+		else if (firemode == 4)
+			WarheadClass = Class'ArbalestClusterGuidedWarhead';
+
+		if (WarheadClass == None || Possessor == None)
 		{
-
 			R = ArbalestRocketBombPrime(SpawnProjectile(ProjectileClass, False));
 			if (R != None)
 			{
-				if (AIController(C) != None)
-				   	R.HomingTarget = C.Enemy;
+				if (Possessor == None)
+					R.HomingTarget = C.Enemy;
 				else
 				{
 					BestAim = LockAim;
 					R.HomingTarget = C.PickTarget(BestAim, BestDist, vector(WeaponFireRotation), WeaponFireLocation, MaxLockRange);
 				}
 			}
+			return;
 		}
-		if (Firemode==2)
+
+		M = Spawn(WarheadClass, Self,, Location + vect(0,0,256), C.Rotation);
+		if (M == None)
+			return;
+
+		M.OldPawn = Instigator;
+		V = ArbalestBomb(Instigator);
+		if (V != None)
 		{
-        		MissileRot=C.Rotation;
-        		M = Spawn(Class'ArbalestGuidedWarhead',Self,,Location+Vect(0,0,256),MissileRot);
-
-			if (M != None)
-			{
-				M.OldPawn = Instigator;
-				if (ArbalestBomb(Instigator) != None)
-				{
-					ArbalestBomb(Instigator).SavedCameraRotation = C.Rotation;
-					ArbalestBomb(Instigator).CameraRestoreCount++;
-				}
-				Possessor = PlayerController(Instigator.Controller);
-				Possessor.bAltFire = 0;
-				if ( Possessor != None )
-				{
-					if ( Instigator.InCurrentCombo() )
-						Possessor.Adrenaline = 0;
-					Possessor.UnPossess();
-					Instigator.SetOwner(Possessor);
-					Instigator.PlayerReplicationInfo = Possessor.PlayerReplicationInfo;
-					Possessor.Possess(M);
-				}
-				M.Velocity = M.AirSpeed * Vector(M.Rotation);
-				M.Acceleration = M.Velocity;
-				M.MyTeam = Possessor.PlayerReplicationInfo.Team;
-			}
-
+			V.SavedCameraRotation = C.Rotation;
+			V.CameraRestoreCount++;
 		}
-		if (Firemode==3)
-		{
-        		MissileRot=C.Rotation;
-        		M = Spawn(Class'ArbalestIncendiaryGuidedWarhead',Self,,Location+Vect(0,0,256),MissileRot);
-
-			if (M != None)
-			{
-				M.OldPawn = Instigator;
-				if (ArbalestBomb(Instigator) != None)
-				{
-					ArbalestBomb(Instigator).SavedCameraRotation = C.Rotation;
-					ArbalestBomb(Instigator).CameraRestoreCount++;
-				}
-				Possessor = PlayerController(Instigator.Controller);
-				Possessor.bAltFire = 0;
-				if ( Possessor != None )
-				{
-					if ( Instigator.InCurrentCombo() )
-						Possessor.Adrenaline = 0;
-					Possessor.UnPossess();
-					Instigator.SetOwner(Possessor);
-					Instigator.PlayerReplicationInfo = Possessor.PlayerReplicationInfo;
-					Possessor.Possess(M);
-				}
-				M.Velocity = M.AirSpeed * Vector(M.Rotation);
-				M.Acceleration = M.Velocity;
-				M.MyTeam = Possessor.PlayerReplicationInfo.Team;
-			}
-		}
-		if (Firemode==4)
-		{
-        		MissileRot=C.Rotation;
-        		M = Spawn(Class'ArbalestClusterGuidedWarhead',Self,,Location+Vect(0,0,256),MissileRot);
-
-			if (M != None)
-			{
-				M.OldPawn = Instigator;
-				if (ArbalestBomb(Instigator) != None)
-				{
-					ArbalestBomb(Instigator).SavedCameraRotation = C.Rotation;
-					ArbalestBomb(Instigator).CameraRestoreCount++;
-				}
-				Possessor = PlayerController(Instigator.Controller);
-				Possessor.bAltFire = 0;
-				if ( Possessor != None )
-				{
-					if ( Instigator.InCurrentCombo() )
-						Possessor.Adrenaline = 0;
-					Possessor.UnPossess();
-					Instigator.SetOwner(Possessor);
-					Instigator.PlayerReplicationInfo = Possessor.PlayerReplicationInfo;
-					Possessor.Possess(M);
-				}
-				M.Velocity = M.AirSpeed * Vector(M.Rotation);
-				M.Acceleration = M.Velocity;
-				M.MyTeam = Possessor.PlayerReplicationInfo.Team;
-			}
-		}
+		Possessor.bAltFire = 0;
+		if (Instigator.InCurrentCombo())
+			Possessor.Adrenaline = 0;
+		Possessor.UnPossess();
+		Instigator.SetOwner(Possessor);
+		Instigator.PlayerReplicationInfo = Possessor.PlayerReplicationInfo;
+		Possessor.Possess(M);
+		M.Velocity = M.AirSpeed * vector(M.Rotation);
+		M.Acceleration = M.Velocity;
+		if (Possessor.PlayerReplicationInfo != None)
+			M.MyTeam = Possessor.PlayerReplicationInfo.Team;
 	}
 
 	function AltFire(Controller C)
