@@ -13,9 +13,9 @@ function PostBeginPlay()
 	}
 	if ( Level.bDropDetail || (Level.DetailMode == DM_Low) || (PC.ViewTarget == None) || (VSize(PC.ViewTarget.Location - Location) > 4000) )
 	{
+		// Only 3 emitters here (the stock ShockTank flash has 4): keep the ring (0), drop core and smoke.
 		Emitters[1].Disabled = true;
 		Emitters[2].Disabled = true;
-		Emitters[3].Disabled = true;
 	}
 }
 
