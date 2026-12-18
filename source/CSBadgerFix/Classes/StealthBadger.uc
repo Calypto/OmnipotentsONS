@@ -85,9 +85,12 @@ function SetInvisibility(bool bInvis)
 // The weapons get their skins through RepSkin (set in SetInvisibility). The turret gun is
 // re-skinned here too, but only if it has arrived: on clients WeaponPawns is filled by
 // ONSWeaponPawn.PostNetReceive, which can run after this, and is emptied when the vehicle dies.
+// The entry can also be None: when the turret pawn is destroyed on the client (death, or it
+// stops being relevant), the engine clears the reference but the array keeps its length.
 simulated event PostNetReceive()
 {
 	local Material M;
+	local ONSWeaponPawn WP;
 
 	if (bInvisible)
 		M = InvisibleMaterial;
@@ -100,8 +103,12 @@ simulated event PostNetReceive()
 		return;
 
 	Skins[0] = M;
-	if (WeaponPawns.Length > 0 && WeaponPawns[0].Gun != None)
-		WeaponPawns[0].Gun.Skins[0] = M;
+	if (WeaponPawns.Length > 0)
+	{
+		WP = WeaponPawns[0];
+		if (WP != None && WP.Gun != None)
+			WP.Gun.Skins[0] = M;
+	}
 }
 
 // KDriverEnter
@@ -124,11 +131,17 @@ function OccupantEntered()
 // Died
 // Stop the stealth checks and turn visible again when the vehicle is destroyed.
 // Must happen before Super: ONSVehicle.Died empties WeaponPawns.
+// Uses the same early-out as ONSVehicle.Died: once destroyed (ONSVehicle.Destroyed empties
+// WeaponPawns), during level cleanup, or after the first Died, SetInvisibility would read
+// WeaponPawns[0] from an empty array or a destroyed turret.
 function Died(Controller Killer, class<DamageType> damageType, vector HitLocation)
 {
-	SetTimer(0.0, false);
-	if (bInvisible)
-		SetInvisibility(false);
+	if (!bDeleteMe && !Level.bLevelChange && !bVehicleDestroyed)
+	{
+		SetTimer(0.0, false);
+		if (bInvisible)
+			SetInvisibility(false);
+	}
 	Super.Died(Killer, damageType, HitLocation);
 }
 
