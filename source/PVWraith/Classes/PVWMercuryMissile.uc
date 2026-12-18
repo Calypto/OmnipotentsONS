@@ -241,7 +241,7 @@ The fake-destroyed state. The server enters this state after FakeDestroy() was c
 */
 state WasFakeDestroyed
 {
-	ignores Touch, Bump, HitWall, TakeDamage, EncroachingOn, Timer;
+	ignores Touch, Bump, HitWall, TakeDamage, EncroachingOn, Timer, Explode;
 
 	/**
 	Hides the projectile and disables its collision and movement upon entering the fake-destroyed state.
@@ -375,22 +375,29 @@ simulated function ProcessContact(bool bPenetrate, Actor Other, vector HitLocati
 	local PlayerController PC;
 	local class<DamageType> DamageType;
 	local Pawn HeadshotPawn;
+	local vector Dir;
+
+	Dir = Normal(Velocity);
 
 	// check for headshot
 	if (Vehicle(Other) != None) {
-		HeadShotPawn = Vehicle(Other).CheckForHeadShot(HitLocation, Normal(Velocity), HeadShotSizeAdjust);
+		HeadShotPawn = Vehicle(Other).CheckForHeadShot(HitLocation, Dir, HeadShotSizeAdjust);
 	}
-	
+
 	if (HeadShotPawn != None) {
 		if (LastTouched == Other) 	LastTouched = HeadShotPawn;
 		bPenetrate = ShouldPenetrate(HeadShotPawn, HitNormal);
 		Other = HeadShotPawn;
 	}
-	else if (Pawn(Other) != None && Pawn(Other).IsHeadShot(HitLocation, Normal(Velocity), HeadShotSizeAdjust)) {
+	else if (Pawn(Other) != None && Pawn(Other).IsHeadShot(HitLocation, Dir, HeadShotSizeAdjust)) {
 		HeadShotPawn = Pawn(Other);
 	}
 
-	VDiff = Velocity - Normal(Velocity) * (Normal(Velocity) dot Other.Velocity);
+	// Other is None when Explode()'s trace misses (shields don't block traces) or, on clients in TornOff(),
+	// when the hit actor isn't replicated
+	VDiff = Velocity;
+	if (Other != None)
+		VDiff -= Dir * (Dir dot Other.Velocity);
 	if (bPenetrate) {
 		VDiff *= PunchThroughVelocityLossPercent;
 		if (HeadShotPawn != None) {
@@ -438,8 +445,12 @@ simulated function ProcessContact(bool bPenetrate, Actor Other, vector HitLocati
 				ExplosionEffectInfo.HitLocation = HitLocation;
 				ExplosionEffectInfo.HitNormal = HitNormal * 1000;
 				ExplosionEffectInfo = ExplosionEffectInfo;
-				SetLocation(HitLocation);
+				// FakeDestroy() first: it disables collision, so SetLocation() can't Touch() anything. Otherwise
+				// moving into e.g. a power core/node shield makes it call Explode() and re-enter this function
+				// (double damage, second explosion, ExplosionEffectInfo overwritten with Other=None).
 				FakeDestroy();
+				if (!bDeleteMe)
+					SetLocation(HitLocation);
 			}
 			else {
 				Destroy();
