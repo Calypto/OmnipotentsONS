@@ -89,8 +89,6 @@ function DoFireEffect(class<Projectile> ProjClass, bool bAltFire)
 	local ONSWeaponPawn WeaponPawn;
 	local vector StartLocation, HitLocation, HitNormal, Extent, X;
 
-    PlayAnim('FlakTurretAnim');
-
 	AdjustedAim = WeaponFireRotation;
 
 	if (!bAltFire && bProjOffset)
