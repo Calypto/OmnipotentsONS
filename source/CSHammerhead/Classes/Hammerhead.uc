@@ -4,7 +4,7 @@
 class HammerHead extends ONSAttackCraft
     placeable;
 
-#exec OBJ LOAD FILE=..\Animations\HammerHead_Animations.ukx PACKAGE=CSHammerhead
+#exec OBJ LOAD FILE=Animations\CSHammerHead_Anim.ukx PACKAGE=CSHammerhead
 #exec OBJ LOAD FILE=..\Sounds\HammerHead_Sounds.uax PACKAGE=CSHammerhead
 //#exec OBJ LOAD FILE=..\textures\HammerHead_Textures.utx PACKAGE=CSHammerhead
 #exec OBJ LOAD FILE=textures\CSHammerHead_Tex.utx PACKAGE=CSHammerhead
