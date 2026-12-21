@@ -562,7 +562,9 @@ foreach VisibleCollidingActors( class'Actor', Victims, AltFireRadius, StartLocat
 				} // end pawns
 				// non pawns (eg. Nodes here)
 				//log("Actor, Not Pawns" @ Victims);
-				if (Victims.IsA('ONSPowerCore') || Victims.IsA('ONSPowerNodeEnergySphere')) 
+				// else: the pawn block may have destroyed Victims (a vehicle blown up by the blast), which
+				// leaves Victims None here. Only non-pawns, which it never damages, can be cores or nodes.
+				else if (VictimPawn == None && (Victims.IsA('ONSPowerCore') || Victims.IsA('ONSPowerNodeEnergySphere')))
 				{
 					//log("FoundPowerCode/Node - Do Damage" $ Victims);
 					Victims.TakeDamage(DistScale * AltFireDamage  * AltFireDamageVehicleMult, Instigator, Victims.Location, DistScale * AltFireMomentum * dir, DamageType);
