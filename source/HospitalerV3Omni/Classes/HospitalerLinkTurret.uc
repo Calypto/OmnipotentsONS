@@ -268,6 +268,8 @@ simulated event Tick(float dt)
 	local DestroyableObjective HealObjective;
 	local Vehicle LinkedVehicle;
 	local float BeamDamageScale;
+	local Pawn P;
+	local ONSWeaponPawn WP;
 
 	//local HospitilarLinkTurretTurretBeamEffect Beam;
 
@@ -384,69 +386,85 @@ simulated event Tick(float dt)
 
 				if ( Role < ROLE_Authority ) return;
 		
-        if ( Other != None && Other != Instigator && Other != Vehicle(Instigator) )
-        {
-            // target can be linked to
-            if ( IsLinkable(Other) )
-            {
-                if ( Other != lockedpawn )  SetLinkTo( Pawn(Other) );
-                if ( lockedpawn != None )   LinkBreakTime = LinkBreakDelay;
-            }
-            else
-            {    // stop linking
-                if ( lockedpawn != None )
-                {
-                    if ( LinkBreakTime <= 0.0 ) 
-                        SetLinkTo( None );
-                    else
-                        LinkBreakTime -= dt;
-                }
+		if ( Other != None && Other != Instigator && Other != Vehicle(Instigator) )
+		{
+			// Resolve the hit to the pawn it would link: weapon pawn -> its vehicle, driver -> the vehicle
+			// being driven, non-pawn part (shield, attachment) -> the vehicle it's based on or owned by
+			P = Pawn(Other);
+			if ( P == None )
+			{
+				P = Vehicle(Other.Base);
+				if ( P == None )
+					P = Vehicle(Other.Owner);
+			}
+			else
+			{
+				WP = ONSWeaponPawn(P);
+				if ( WP != None && WP.VehicleBase != None )
+					P = WP.VehicleBase;
+				else if ( P.DrivenVehicle != None )
+					P = P.DrivenVehicle;
+			}
 
-                // beam is updated every frame, but damage is only done based on the firing rate
-                if ( bDoHit )
-                {
-                    if ( Beam != None )  Beam.bLockedOn = false;
+			if ( LockedPawn != None && (P == LockedPawn || Other == LockedPawn || Other.Base == LockedPawn || Other.Owner == LockedPawn) )
+			{
+				// Beam is on the link target or a part of it (driver, gunner seat, attached shield): keep the link
+				LinkBreakTime = LinkBreakDelay;
+			}
+			else if ( P != None && P != MyHospitaler && IsLinkable(P) )
+			{
+				// target can be linked to
+				SetLinkTo( P );
+				if ( LockedPawn != None )
+					LinkBreakTime = LinkBreakDelay;
+			}
+			else
+			{
+				// stop linking
+				if ( LockedPawn != None )
+				{
+					if ( LinkBreakTime <= 0.0 )
+						SetLinkTo( None );
+					else
+						LinkBreakTime -= dt;
+				}
 
-                    Instigator.MakeNoise(1.0);
+				// beam is updated every frame, but damage is only done based on the firing rate
+				if ( bDoHit )
+				{
+					if ( Beam != None )
+						Beam.bLockedOn = false;
 
+					Instigator.MakeNoise(1.0);
 
-                    if ( !Other.bWorldGeometry )
-                    {
-                        if ( Level.Game.bTeamGame && Pawn(Other) != None && Pawn(Other).PlayerReplicationInfo != None
-							           && Pawn(Other).PlayerReplicationInfo.Team == Instigator.PlayerReplicationInfo.Team) // so even if friendly fire is on you can't hurt teammates
-                            AdjustedDamage = 0;
+					if ( !Other.bWorldGeometry )
+					{
+						// While the link is held (LinkBreakDelay grace) the beam neither heals nodes nor does damage
+						if ( LockedPawn == None )
+						{
+							HealObjective = DestroyableObjective(Other);
+							if ( HealObjective == None )
+								HealObjective = DestroyableObjective(Other.Owner);
+							if ( HealObjective != None && HealObjective.TeamLink(Instigator.GetTeamNum()) )
+							{
+								bLinking = true;
+								bIsHealingObjective = true;
+								AdjustedDamage = AdjustLinkDamage( NumLinks, None, AltDamage ); // no vehicle damage mult on healing, passing in None deactivates.
+								HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
+							}
+							else
+							{
+								AdjustedDamage = AdjustLinkDamage( NumLinks, Other, AltDamage ) * BeamDamageScale;
+								Other.TakeDamage(AdjustedDamage, Instigator, HitLocation, MomentumTransfer*X, AltDamageType);
+								// if (MyHospitaler!=None&&MyHospitaler.Health<MyHospitaler.HealthMax&&(ONSPowerCore(HealObjective)==None||ONSPowerCore(HealObjective).PoweredBy(Team)&&!LockedPawn.IsInState('NeutralCore')))
+								//     MyHospitaler.HealDamage(Round(AdjustedDamage * SelfHealMultiplier), Instigator.Controller, DamageType);
+							}
+						}
 
-												HealObjective = DestroyableObjective(Other);
-												if ( HealObjective == None )
-													HealObjective = DestroyableObjective(Other.Owner);
-												if ( HealObjective != None && HealObjective.TeamLink(Instigator.GetTeamNum()) )
-												{
-													SetLinkTo(None,true);
-													//log(Level.TimeSeconds@Self@"Set Link Tank bLinking to TRUE in Tick",'KDebug');
-													bLinking = true;
-													bIsHealingObjective = true;
-									  			AdjustedDamage = AdjustLinkDamage( NumLinks, None, AltDamage ); // no vehicle damage mutli on healing, passing in None deactivates.
-													HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
-													//if (!HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
-													//	LinkGun.ConsumeAmmo(ThisModeNum, -AmmoPerFire);
-												}
-												else
-												{
-													if (LockedPawn != None)
-														warn(self@"called takedamage with a linked pawn!!!");
-													else {
-														 AdjustedDamage = AdjustLinkDamage( NumLinks, Other, AltDamage ) * BeamDamageScale;
-														 Other.TakeDamage(AdjustedDamage, Instigator, HitLocation, MomentumTransfer*X, AltDamageType);
-														 //log(self@"Just before HealDamage to MyHospitaler="@MyHospitaler); 
-														// if (MyHospitaler!=None&&MyHospitaler.Health<MyHospitaler.HealthMax&&(ONSPowerCore(HealObjective)==None||ONSPowerCore(HealObjective).PoweredBy(Team)&&!LockedPawn.IsInState('NeutralCore')))
-						                //     MyHospitaler.HealDamage(Round(AdjustedDamage * SelfHealMultiplier), Instigator.Controller, DamageType);
-													}	
-												}
-
-												if ( Beam != None )
-													Beam.bLockedOn = true;
-										}  // World geo
-						}  // do hit
+						if ( Beam != None )
+							Beam.bLockedOn = true;
+					}
+				}
 			}
 		}
 

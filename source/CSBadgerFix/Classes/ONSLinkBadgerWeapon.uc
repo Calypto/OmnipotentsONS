@@ -137,6 +137,8 @@ simulated event Tick(float dt)
 	local Vehicle LinkedVehicle;
 	local LinkBeamEffect Beam;
 	local float BeamDamageScale;
+	local Pawn P;
+	local ONSWeaponPawn WP;
  // local float DamageAmount;
 
 	//log(self@"tick beam"@Beam@"uptime"@UpTime@"role"@Role,'KDebug');
@@ -378,61 +380,76 @@ simulated event Tick(float dt)
         		bFeedbackDeath = true;
         }
 
-        if ( Other != None && Other != Instigator )
-        {
-            // target can be linked to
-            if ( IsLinkable(Other) )
-            {
-                if ( Other != lockedpawn )
-                    SetLinkTo( Pawn(Other) );
+		if ( Other != None && Other != Instigator )
+		{
+			// Resolve the hit to the pawn it would link: weapon pawn -> its vehicle, driver -> the vehicle
+			// being driven, non-pawn part (shield, attachment) -> the vehicle it's based on or owned by
+			P = Pawn(Other);
+			if ( P == None )
+			{
+				P = Vehicle(Other.Base);
+				if ( P == None )
+					P = Vehicle(Other.Owner);
+			}
+			else
+			{
+				WP = ONSWeaponPawn(P);
+				if ( WP != None && WP.VehicleBase != None )
+					P = WP.VehicleBase;
+				else if ( P.DrivenVehicle != None )
+					P = P.DrivenVehicle;
+			}
 
-                if ( lockedpawn != None )
-                    LinkBreakTime = LinkBreakDelay;
-            }
-            else
-            {
-                // stop linking
-                if ( lockedpawn != None )
-                {
-                    if ( LinkBreakTime <= 0.0 )
-                        SetLinkTo( None );
-                    else
-                        LinkBreakTime -= dt;
-                }
+			if ( LockedPawn != None && (P == LockedPawn || Other == LockedPawn || Other.Base == LockedPawn || Other.Owner == LockedPawn) )
+			{
+				// Beam is on the link target or a part of it (driver, gunner seat, attached shield): keep the link
+				LinkBreakTime = LinkBreakDelay;
+			}
+			else if ( P != None && P != Instigator && IsLinkable(P) )
+			{
+				// target can be linked to
+				SetLinkTo( P );
+				if ( LockedPawn != None )
+					LinkBreakTime = LinkBreakDelay;
+			}
+			else
+			{
+				// stop linking
+				if ( LockedPawn != None )
+				{
+					if ( LinkBreakTime <= 0.0 )
+						SetLinkTo( None );
+					else
+						LinkBreakTime -= dt;
+				}
 
-                // beam is updated every frame, but damage is only done based on the firing rate
-                if ( bDoHit )
-                {
-                    if ( Beam != None )
+				// beam is updated every frame, but damage is only done based on the firing rate
+				if ( bDoHit )
+				{
+					if ( Beam != None )
 						Beam.bLockedOn = false;
 
-                    Instigator.MakeNoise(1.0);
+					Instigator.MakeNoise(1.0);
 
-                    AdjustedDamage = AdjustLinkDamage( NumLinks, Other, AltDamage );
-
-                    if ( !Other.bWorldGeometry )
-                    {
-                        if ( Level.Game.bTeamGame && Pawn(Other) != None && Pawn(Other).PlayerReplicationInfo != None
-							&& Pawn(Other).PlayerReplicationInfo.Team == Instigator.PlayerReplicationInfo.Team) // so even if friendly fire is on you can't hurt teammates
-                            AdjustedDamage = 0;
-
-						HealObjective = DestroyableObjective(Other);
-						if ( HealObjective == None )
-							HealObjective = DestroyableObjective(Other.Owner);
-						if ( HealObjective != None && HealObjective.TeamLink(Instigator.GetTeamNum()) )
+					if ( !Other.bWorldGeometry )
+					{
+						// While the link is held (LinkBreakDelay grace) the beam neither heals nodes nor does damage
+						if ( LockedPawn == None )
 						{
-							SetLinkTo(None,true);
-							//log(Level.TimeSeconds@Self@"Set Link Tank bLinking to TRUE in Tick",'KDebug');
-							LinkTank.bLinking = true;
-							bIsHealingObjective = true;
-							HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
-							//if (!HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType))
-							//	LinkGun.ConsumeAmmo(ThisModeNum, -AmmoPerFire);
-						}
-						else
-						{
-							if (LockedPawn != None)
-								warn(self@"called takedamage with a linked pawn!!!");
+							AdjustedDamage = AdjustLinkDamage( NumLinks, Other, AltDamage );
+							if ( Level.Game.bTeamGame && Pawn(Other) != None && Pawn(Other).PlayerReplicationInfo != None
+								&& Pawn(Other).PlayerReplicationInfo.Team == Instigator.PlayerReplicationInfo.Team ) // so even if friendly fire is on you can't hurt teammates
+								AdjustedDamage = 0;
+
+							HealObjective = DestroyableObjective(Other);
+							if ( HealObjective == None )
+								HealObjective = DestroyableObjective(Other.Owner);
+							if ( HealObjective != None && HealObjective.TeamLink(Instigator.GetTeamNum()) )
+							{
+								LinkTank.bLinking = true;
+								bIsHealingObjective = true;
+								HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
+							}
 							else
 							{
 								AdjustedDamage *= BeamDamageScale;

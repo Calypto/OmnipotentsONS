@@ -210,6 +210,8 @@ simulated event Tick(float dt)
     local DestroyableObjective HealObjective;
     local Vehicle LinkedVehicle;
     local LinkBeamEffect Beam;
+    local Pawn P;
+    local ONSWeaponPawn WP;
     //local Vehicle OtherVehicle; // For limiting vampire
 
     // I don't think ONSWeapon has a tick by default but it's always a good idea to call super when in doubt
@@ -309,19 +311,40 @@ simulated event Tick(float dt)
 
         if (Other!=None && Other!=Instigator)
             {
-            // Target can be linked to
-            if (IsLinkable(Other))
+            // Resolve the hit to the pawn it would link: weapon pawn -> its vehicle, driver -> the vehicle
+            // being driven, non-pawn part (shield, attachment) -> the vehicle it's based on or owned by
+            P=Pawn(Other);
+            if (P==None)
                 {
-                if (Other!=Lockedpawn)
-                    SetLinkTo(Pawn(Other));
+                P=Vehicle(Other.Base);
+                if (P==None)
+                    P=Vehicle(Other.Owner);
+                }
+            else
+                {
+                WP=ONSWeaponPawn(P);
+                if (WP!=None && WP.VehicleBase!=None)
+                    P=WP.VehicleBase;
+                else if (P.DrivenVehicle!=None)
+                    P=P.DrivenVehicle;
+                }
 
-                if (Lockedpawn!=None)
+            if (LockedPawn!=None && (P==LockedPawn || Other==LockedPawn || Other.Base==LockedPawn || Other.Owner==LockedPawn))
+                {
+                // Beam is on the link target or a part of it (driver, gunner seat, attached shield): keep the link
+                LinkBreakTime=LinkBreakDelay;
+                }
+            else if (P!=None && P!=Instigator && IsLinkable(P))
+                {
+                // Target can be linked to
+                SetLinkTo(P);
+                if (LockedPawn!=None)
                     LinkBreakTime=LinkBreakDelay;
                 }
             else
                 {
                 // Stop linking
-                if (Lockedpawn!=None)
+                if (LockedPawn!=None)
                     {
                     if (LinkBreakTime<=0.0)
                         SetLinkTo(None);
@@ -337,41 +360,33 @@ simulated event Tick(float dt)
 
                     Instigator.MakeNoise(1.0);
 
-                    AdjustedDamage=AdjustLinkDamage(NumLinks, Other, AltDamage);
-
                     if (!Other.bWorldGeometry)
                         {
-                        if (Level.Game.bTeamGame &&
-                            Pawn(Other)!=None && Pawn(Other).PlayerReplicationInfo!=None &&
-                            Pawn(Other).PlayerReplicationInfo.Team==Instigator.PlayerReplicationInfo.Team) // So even if friendly fire is on you can't hurt teammates
+                        // While the link is held (LinkBreakDelay grace) the beam neither heals nodes nor does damage
+                        if (LockedPawn==None)
                             {
-                            AdjustedDamage=0;
-                            }
+                            AdjustedDamage=AdjustLinkDamage(NumLinks, Other, AltDamage);
+                            if (Level.Game.bTeamGame &&
+                                Pawn(Other)!=None && Pawn(Other).PlayerReplicationInfo!=None &&
+                                Pawn(Other).PlayerReplicationInfo.Team==Instigator.PlayerReplicationInfo.Team) // So even if friendly fire is on you can't hurt teammates
+                                AdjustedDamage=0;
 
-                        HealObjective=DestroyableObjective(Other);
-                        if (HealObjective==None)
-                            HealObjective=DestroyableObjective(Other.Owner);
+                            HealObjective=DestroyableObjective(Other);
+                            if (HealObjective==None)
+                                HealObjective=DestroyableObjective(Other.Owner);
 
-                        if (HealObjective!=None && HealObjective.TeamLink(Instigator.GetTeamNum()))
-                            {
-                            SetLinkTo(None, true);
-                            LinkFlyer.bLinking=true;
-                            bIsHealingObjective=true;
-                            if (bLinkHealMultiplier && NumLinks > 0)
-                                AdjustedDamage*=FMin(LinkHealMultiplier*NumLinks+1, LinkHealMultiplierCap);
-                            HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
-                            }
-                        else
-                            {
-                            if (LockedPawn!=None)
-                                warn(self@"called takedamage with a linked pawn!!!");
+                            if (HealObjective!=None && HealObjective.TeamLink(Instigator.GetTeamNum()))
+                                {
+                                LinkFlyer.bLinking=true;
+                                bIsHealingObjective=true;
+                                if (bLinkHealMultiplier && NumLinks > 0)
+                                    AdjustedDamage*=FMin(LinkHealMultiplier*NumLinks+1, LinkHealMultiplierCap);
+                                HealObjective.HealDamage(AdjustedDamage, Instigator.Controller, DamageType);
+                                }
                             else
                                 {
                                 AdjustedDamage*=BeamDamageScale;
-                                // LinkFlyer only allows vampire on occupied vehicles or team unlocked ones
-                                //OtherVehicle=Vehicle(Other);
-                                //if (OtherVehicle!=None&&(OtherVehicle.Occupied()||!OtherVehicle.bTeamLocked))
-                                if (LinkFlyer!=None&&LinkFlyer.Health<LinkFlyer.HealthMax&&(ONSPowerCore(HealObjective)==None||ONSPowerCore(HealObjective).PoweredBy(Team)))
+                                if (LinkFlyer!=None && LinkFlyer.Health<LinkFlyer.HealthMax && (ONSPowerCore(HealObjective)==None || ONSPowerCore(HealObjective).PoweredBy(Team)))
                                     LinkFlyer.HealDamage(Round(AdjustedDamage * SelfHealMultiplier), Instigator.Controller, AltDamageType);
                                 Other.TakeDamage(AdjustedDamage, Instigator, HitLocation, MomentumTransfer*X, AltDamageType);
                                 }
