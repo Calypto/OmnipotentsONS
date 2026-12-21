@@ -211,32 +211,16 @@ else  ((IsInState('Deploying')) && Weapons[ActiveWeapon].bActive == true)
             {
              GotoState('Deployed');
             }*/
-Function DriverLeft()
+// The driver seat has no weapons (Weapons.Length == 0; the guns live on WeaponPawns), so the old
+// Weapons[1..3].bActive checks read out of bounds, always evaluated False == False, and every
+// branch ended in GotoState('UnDeploying'). Same behavior without the bad array reads.
+// GotoState('UnDeployed') while already in UnDeployed was a no-op (no labels/BeginState), so it is skipped.
+function DriverLeft()
 {
-           Super.DriverLeft();
+    Super.DriverLeft();
 
-     if  ((IsInState('Undeployed')))
-            {
-             GotoState('UnDeployed');
-            }
-
-     else
-
-        {
-    	if ((IsInState('Deployed')) && Weapons[1].bActive == False && Weapons[2].bActive == False && Weapons[3].bActive == False)
-
-           {
-             GotoState('UnDeploying');
-           }
-
-        else
-
-                if ((IsInState('Deployed')) && Weapons[1].bActive == False && Weapons[2].bActive == False && Weapons[3].bActive == False);
-
-                GotoState('UnDeploying');
-        }
-
-
+    if (!IsInState('UnDeployed'))
+        GotoState('UnDeploying');
 }
 
 //-------------------------------------------------------------------------------------------------
