@@ -365,7 +365,21 @@ Called by ONSPowerCoreShield.Touch(), detects actual hit location/normal and cal
 */
 simulated function Explode(vector HitLocation, vector HitNormal)
 {
-	ProcessContact(False, Trace(HitLocation, HitNormal, HitLocation + 10 * HitNormal, HitLocation - 10 * HitNormal, True), HitLocation, HitNormal);
+	local vector HL, HN;
+	local Actor Other;
+
+	// The engine still notifies the remaining actors touched in the same move after the projectile already exploded,
+	// so a shield can get here with a projectile that is gone.
+	if (bFakeDestroyed || bDeleteMe)
+		return;
+
+	// Trace() zeroes its out parameters if it doesn't hit anything, so only use them after a hit
+	Other = Trace(HL, HN, HitLocation + 10 * HitNormal, HitLocation - 10 * HitNormal, True);
+	if (Other != None) {
+		HitLocation = HL;
+		HitNormal = HN;
+	}
+	ProcessContact(False, Other, HitLocation, HitNormal);
 }
 
 

@@ -353,7 +353,21 @@ Called by ONSPowerCoreShield.Touch(), detects actual hit location/normal and cal
 */
 simulated function Explode(vector HitLocation, vector HitNormal)
 {
-	ProcessContact(False, Trace(HitLocation, HitNormal, HitLocation + 10 * HitNormal, HitLocation - 10 * HitNormal, True), HitLocation, HitNormal);
+	local vector HL, HN;
+	local Actor Other;
+
+	// The engine still notifies the remaining actors touched in the same move after the projectile already exploded,
+	// so a shield can get here with a projectile that is gone.
+	if (bFakeDestroyed || bDeleteMe)
+		return;
+
+	// Trace() zeroes its out parameters if it doesn't hit anything, so only use them after a hit
+	Other = Trace(HL, HN, HitLocation + 10 * HitNormal, HitLocation - 10 * HitNormal, True);
+	if (Other != None) {
+		HitLocation = HL;
+		HitNormal = HN;
+	}
+	ProcessContact(False, Other, HitLocation, HitNormal);
 }
 
 
@@ -378,7 +392,11 @@ simulated function ProcessContact(bool bPenetrate, Actor Other, vector HitLocati
 		HeadShotPawn = Pawn(Other);
 	}
 
-	VDiff = Velocity - Normal(Velocity) * (Normal(Velocity) dot Other.Velocity);
+	// Other is None if Explode()'s trace missed or, in TornOff() on clients, if the hit actor isn't replicated
+	VDiff = Velocity;
+	if (Other != None) {
+		VDiff -= Normal(Velocity) * (Normal(Velocity) dot Other.Velocity);
+	}
 	if (bPenetrate) {
 		VDiff *= PunchThroughVelocityLossPercent;
 		if (HeadShotPawn != None) {
@@ -426,8 +444,12 @@ simulated function ProcessContact(bool bPenetrate, Actor Other, vector HitLocati
 				ExplosionEffectInfo.HitLocation = HitLocation;
 				ExplosionEffectInfo.HitNormal = HitNormal * 1000;
 				ExplosionEffectInfo = ExplosionEffectInfo;
-				SetLocation(HitLocation);
+				// FakeDestroy() first: it disables collision, so SetLocation() can't touch anything. Otherwise moving
+				// into a power core/node shield makes it call Explode() and re-enter this function.
 				FakeDestroy();
+				if (!bDeleteMe) {
+					SetLocation(HitLocation);
+				}
 			}
 			else {
 				Destroy();
