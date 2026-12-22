@@ -13,7 +13,8 @@ var() class<Projectile> BlueProjectileClass;
 
 simulated function SetTeam()
 {
-	if(!baSentinel.bIsInvasion)
+	//Clients can have this weapon without its Sentinel (not replicated yet, or already gone).
+	if(baSentinel != None && !baSentinel.bIsInvasion)
 	{
 		if(TeamIndex == 0)
 		{

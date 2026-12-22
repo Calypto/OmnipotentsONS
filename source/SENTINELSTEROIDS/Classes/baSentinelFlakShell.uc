@@ -94,6 +94,9 @@ simulated function Explode(vector HitLocation, vector HitNormal)
 			rot.pitch += FRand()*32000-16000;
 			rot.roll += FRand()*32000-16000;
 			NewChunk = Spawn( class 'SENTINELSTEROIDS.baFlakChunk',, '', Start, rot);
+
+			if(NewChunk != None)
+				NewChunk.InstigatorController = InstigatorController;
 		}
 	}
     Destroy();

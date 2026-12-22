@@ -10,6 +10,7 @@ class baCooker extends Inventory;
 var class<DamageType> DamageType;
 
 var Pawn Chef;
+var Controller ChefController; //Gets the credit when Chef is gone or no longer controlled.
 var int Damage, DamageDealt;
 var float Temperature, WaitTime;
 var int MessageCounter;
@@ -92,10 +93,13 @@ state Crisping
 		}
 
 		//Don't do damage until the instigator is known!
-		if(Chef != None)
+		if(Chef != None || ChefController != None)
 		{
 			if(MessageCounter == 4)
 				Pawn(Owner).ReceiveLocalizedMessage(class'baOnFireMessage', 1);
+
+			if(Chef == None || Chef.Controller == None)
+				Owner.SetDelayedDamageInstigatorController(ChefController);
 
 			Owner.TakeDamage(1, Chef, vect(0, 0, 0), vect(0, 0, 0), DamageType);
 

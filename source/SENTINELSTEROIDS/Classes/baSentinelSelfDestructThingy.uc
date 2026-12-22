@@ -4,6 +4,7 @@ var int Damage;
 var float DamageRadius;
 var int MomentumTransfer;
 var class<DamageType> MyDamageType;
+var Controller InstigatorController;
 
 // camera shakes //
 var() vector ShakeRotMag;           // how far to rot view
@@ -12,6 +13,45 @@ var() float  ShakeRotTime;          // how much time to rot the instigator's vie
 var() vector ShakeOffsetMag;        // max view offset vertically
 var() vector ShakeOffsetRate;       // how fast to offset view vertically
 var() float  ShakeOffsetTime;       // how much time to offset view
+
+//The blasts outlast the Sentinel, which is the instigator if its owner was dead, so pass on the owner as well.
+simulated function HurtRadius( float DamageAmount, float DamageRadius, class<DamageType> DamageType, float Momentum, vector HitLocation )
+{
+	local actor Victims;
+	local float damageScale, dist;
+	local vector dir;
+
+	if( bHurtEntry )
+		return;
+
+	bHurtEntry = true;
+	foreach VisibleCollidingActors( class 'Actor', Victims, DamageRadius, HitLocation )
+	{
+		if( (Victims != self) && (Victims.Role == ROLE_Authority) && (!Victims.IsA('FluidSurfaceInfo')) )
+		{
+			dir = Victims.Location - HitLocation;
+			dist = FMax(1,VSize(dir));
+			dir = dir/dist;
+			damageScale = 1 - FMax(0,(dist - Victims.CollisionRadius)/DamageRadius);
+
+			if(Instigator == None || Instigator.Controller == None)
+				Victims.SetDelayedDamageInstigatorController(InstigatorController);
+
+			Victims.TakeDamage
+			(
+				damageScale * DamageAmount,
+				Instigator,
+				Victims.Location - 0.5 * (Victims.CollisionHeight + Victims.CollisionRadius) * dir,
+				(damageScale * Momentum * dir),
+				DamageType
+			);
+
+			if (Vehicle(Victims) != None && Vehicle(Victims).Health > 0)
+				Vehicle(Victims).DriverRadiusDamage(DamageAmount, DamageRadius, InstigatorController, DamageType, Momentum, HitLocation);
+		}
+	}
+	bHurtEntry = false;
+}
 
 auto state Dying
 {

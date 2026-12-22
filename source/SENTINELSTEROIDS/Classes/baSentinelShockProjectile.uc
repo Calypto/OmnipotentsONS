@@ -7,7 +7,7 @@ event TakeDamage(int Damage, Pawn EventInstigator, vector HitLocation, vector Mo
 		Instigator = EventInstigator;
 		SuperExplosion();
 
-		if( EventInstigator.Weapon != None)
+		if(EventInstigator != None && EventInstigator.Weapon != None)
 		{
 			EventInstigator.Weapon.ConsumeAmmo(0, ComboAmmoCost, true);
 			Instigator = EventInstigator;

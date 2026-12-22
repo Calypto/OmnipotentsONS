@@ -89,6 +89,9 @@ simulated function ProcessTouch (Actor Other, vector HitLocation)
 			if(Other.IsA('baSentinel') && baSentinel(Other).Controller != None)
 				baSentinel(Other).Controller.NotifyTakeHit(Pawn(Owner), HitLocation, Damage, MyDamageType, MomentumTransfer * Normal(Velocity));
 
+			if(Instigator == None || Instigator.Controller == None)
+				Other.SetDelayedDamageInstigatorController(InstigatorController);
+
 			Other.TakeDamage(Damage, Instigator, HitLocation, MomentumTransfer * Normal(Velocity), MyDamageType);
 		}
 

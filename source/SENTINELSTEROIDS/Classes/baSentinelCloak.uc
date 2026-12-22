@@ -60,6 +60,9 @@ simulated function Invisible()
 
 simulated function Visible()
 {
+	if(baSentinel == None)
+		return;
+
 	baSentinel.SetOverlayMaterial(None, 0.0, true);
 	baSentinel.Visibility = baSentinel.Default.Visibility;
 

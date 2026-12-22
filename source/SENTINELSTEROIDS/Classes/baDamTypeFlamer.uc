@@ -9,5 +9,6 @@ defaultproperties
      MaleSuicide="%o was sick of himself."
      bAlwaysSevers=True
      bDetonatesGoop=True
+     bDelayedDamage=True
      KDamageImpulse=2000.000000
 }

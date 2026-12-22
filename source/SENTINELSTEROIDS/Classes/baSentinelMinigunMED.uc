@@ -79,7 +79,8 @@ function Projectile FireAt(vector Start, vector BarrelDir, vector Aim)
 
 		A.TakeDamage(Damage, baSentinel.Instigator, HitLocation, Momentum * Aim, DamageType);
 
-		if(A.bProjTarget)
+		//The target may have been destroyed by the damage.
+		if(A != None && A.bProjTarget)
 			break;
 	}
 

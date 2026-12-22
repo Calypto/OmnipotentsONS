@@ -12,5 +12,6 @@ defaultproperties
      DeathString="%o was Disturbed by a Sentinel."
      FemaleSuicide="%o was cut down by a Sentinel."
      MaleSuicide="%o was cut down by a Sentinel."
+     bDelayedDamage=True
      VehicleDamageScaling=2.000000
 }

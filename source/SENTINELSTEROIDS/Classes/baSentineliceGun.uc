@@ -55,6 +55,9 @@ function Projectile FireAt(vector Start, vector BarrelDir, vector Aim)
 
 	Proj = baSentinel.Spawn(ProjectileClass, baSentinel,, RealStartProj + (BarrelDir * ProjSpawnOffset), rotator(Aim));
 
+	if(Proj != None)
+		Proj.InstigatorController = baSentinel.InstigatorController;
+
 	return Proj;
 }
 

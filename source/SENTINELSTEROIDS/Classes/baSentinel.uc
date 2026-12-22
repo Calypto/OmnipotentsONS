@@ -184,12 +184,30 @@ function PlayTeleportEffect(bool bOut, bool bSound)
 	SetTimer(0.1, false);
 }
 
-//Fix for ubiquitous no-instigator bug.
+//Attack as whatever pawn the owner controls right now (on foot, vehicle, turret), so the hit is credited to them:
+//the pawn that placed the Sentinel loses its Controller as soon as the owner enters a vehicle or dies.
+//With no pawn (owner dead) the Sentinel is its own instigator; GetKillerController() then gives the owner the kill.
 //Owner-gone deaths are handled by SetTeamMarker every tick; calling Died from here re-entered Died() (double Upgrade.Died).
 function RenewInstigator()
 {
-	if((Instigator == None || Instigator == self) && InstigatorController != None && !InstigatorController.bDeleteMe && InstigatorController.Pawn != None)
-		Instigator = InstigatorController.Pawn;
+	local Pawn P;
+
+	if(InstigatorController != None)
+		P = InstigatorController.Pawn;
+
+	if(P == None)
+		P = self;
+
+	Instigator = P;
+}
+
+//Kills made with the Sentinel itself as instigator belong to its owner.
+function Controller GetKillerController()
+{
+	if(InstigatorController != None)
+		return InstigatorController;
+
+	return Controller;
 }
 
 event TakeDamage(int Damage, Pawn EventInstigator, vector HitLocation, vector Momentum, class<DamageType> DamageType)
@@ -229,12 +247,14 @@ event TakeDamage(int Damage, Pawn EventInstigator, vector HitLocation, vector Mo
 
 function Died(Controller Killer, class<DamageType> DamageType, vector HitLocation)
 {
+	//Before Upgrade.Died(): the self destruct inherits the instigator.
+	RenewInstigator();
+
 	if(Upgrade != None)
 		Upgrade.Died();
 
 	if(Killer != None)
 	{
-		RenewInstigator();
 		HurtRadius(Default.Health * 0.125, (CollisionRadius + CollisionHeight) * 3, class'baDamTypeSentinelExplosion', 10000, Location);
 	}
 

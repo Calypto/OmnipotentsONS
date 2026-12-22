@@ -86,6 +86,7 @@ function Timer()
 				{
 					Inv.DamageType = myDamageType;
 					Inv.Chef = Instigator;
+					Inv.ChefController = InstigatorController;
 					Inv.DamageDealt = 0;
 					Inv.Temperature += 0.6;
 					Inv.WaitTime = 0;

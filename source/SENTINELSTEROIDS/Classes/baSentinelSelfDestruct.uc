@@ -6,8 +6,13 @@ class baSentinelSelfDestruct extends baSentinelUpgrade;
 
 function Died()
 {
+	local baSentinelSelfDestructThingy Thingy;
+
 	if(baSentinel != None)
-		baSentinel.Spawn(class'baSentinelSelfDestructThingy');
+		Thingy = baSentinel.Spawn(class'baSentinelSelfDestructThingy');
+
+	if(Thingy != None)
+		Thingy.InstigatorController = baSentinel.InstigatorController;
 
 	Super.Died();
 }

@@ -116,7 +116,9 @@ simulated event PostNetReceive()
 		SetAttachment();
 	else if(HitCount != LastHitCount)
 	{
-		WeaponAttachment.SetOverlayMaterial(baSentinel.DamageOverlay, baSentinel.DamageOverlayTime, false);
+		if(baSentinel != None)
+			WeaponAttachment.SetOverlayMaterial(baSentinel.DamageOverlay, baSentinel.DamageOverlayTime, false);
+
 		LastHitCount = HitCount;
 	}
 

@@ -94,7 +94,15 @@ state WaitForCombo
 
 	function EndState()
 	{
-		baSentinelController(baSentinel.Controller).bForceTarget = false;
+		local baSentinelController SC;
+
+		SC = baSentinelController(baSentinel.Controller);
+
+		//Already gone if the Sentinel has died.
+		if(SC != None)
+			SC.bForceTarget = false;
+
+		SetTimer(0.0, false);
 		ProjectileClass = Default.ProjectileClass;
 	}
 
@@ -102,27 +110,37 @@ state WaitForCombo
 	function Timer()
 	{
 		local Controller C;
+		local baSentinelController SC;
 
-		if(ComboTarget == None)
+		SC = baSentinelController(baSentinel.Controller);
+
+		//The controller is destroyed as soon as the Sentinel dies, but the pawn and this weapon last another 0.1s.
+		if(ComboTarget == None || SC == None)
 		{
 			GotoState('');
 			return;
 		}
 
 		//If current target is no longer targetable but there is something else in range, do a combo right away.
-		if(!baSentinelController(baSentinel.Controller).PossiblyTarget(baSentinel.Controller.Enemy))
+		if(!SC.PossiblyTarget(SC.Enemy))
 		{
 			//Chance that Sentinel will try to combo regardless (may get enemy around corner).
-			if(baSentinel.Controller.Enemy != None && VSize(ComboTarget.Location - baSentinel.Controller.Enemy.Location) < ComboTarget.ComboRadius && Frand() < 0.5)
+			if(SC.Enemy != None && VSize(ComboTarget.Location - SC.Enemy.Location) < ComboTarget.ComboRadius && Frand() < 0.5)
 				baSentinel.FireAt(ComboTarget.Location);
-			else
+			else if(baSentinel.Target != None) //FireAt needs a target.
 			{
 				for(C = Level.ControllerList; C != None; C = C.NextController)
 				{
 					if(C.Pawn != None && VSize(C.Pawn.Location - ComboTarget.Location) < ComboTarget.ComboRadius)
 					{
-						if(baSentinelController(baSentinel.Controller).PossiblyTarget(C.Pawn))
+						if(SC.PossiblyTarget(C.Pawn))
+						{
 							baSentinel.FireAt(ComboTarget.Location);
+
+							//Combo done, the projectile is gone.
+							if(ComboTarget == None)
+								break;
+						}
 					}
 				}
 			}
@@ -131,7 +149,7 @@ state WaitForCombo
 			return;
 		}
 
-		baSentinel.Controller.Target = ComboTarget;
+		SC.Target = ComboTarget;
 
 		LastComboDist = ComboDist;
 		ComboDist = VSize(ComboTarget.Location - baSentinel.Target.Location);

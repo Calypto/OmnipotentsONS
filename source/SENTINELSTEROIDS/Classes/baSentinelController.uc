@@ -180,14 +180,16 @@ state Waiting
 
 	event HearNoise(float Loudness, Actor NoiseMaker)
 	{
-		if(FRand() < Loudness + Cannon.HearingAdjustment && NoiseMaker.IsA('Pawn'))
+		local Pawn P;
+
+		//NoiseMaker may already be destroyed, e.g. a projectile making noise as it explodes.
+		P = Pawn(NoiseMaker);
+
+		if(P != None && FRand() < Loudness + Cannon.HearingAdjustment && PossiblyTarget(P))
 		{
-			if(PossiblyTarget(Pawn(NoiseMaker)))
-			{
-				Enemy = Pawn(NoiseMaker);
-				SetEnemyInfo(false, true);
-				GotoState('Tracking');
-			}
+			Enemy = P;
+			SetEnemyInfo(false, true);
+			GotoState('Tracking');
 		}
 	}
 
