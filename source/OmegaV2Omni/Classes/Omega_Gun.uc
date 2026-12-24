@@ -285,9 +285,10 @@ defaultproperties
      // Not sure what the below is?!  They are set at 0 in ION tank.
      DamageMin=100
      DamageMax=100
-     //TraceRange=12500.000000
-     // Was too short and upset Enyo
-     TraceRange=14500.000000
+     TraceRange=12500.000000
+     
+	 // Was too short and upset Enyo
+     // TraceRange=14500.000000
     
      // Was 20000, 15000 is avril lock on range...so range plus half blast radius (give or take)
      AIInfo(0)=(bTrySplash=True,bLeadTarget=True,WarnTargetPct=0.990000,RefireRate=0.990000)
