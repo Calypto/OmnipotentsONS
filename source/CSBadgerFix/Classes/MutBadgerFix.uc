@@ -16,6 +16,8 @@ function bool IsBadgerClass(name className)
     || className == 'BioBadger'
     || className == 'FireBadger'
     || className == 'FlameBadger'
+    || className == 'HoverBadger'
+    || className == 'HoverBadgerOmni'
     || className == 'IonPlasmaBadger'
     || className == 'LinkBadger'
     || className == 'LinkBadger2'
@@ -58,6 +60,10 @@ function bool CheckReplacement(Actor Other, out byte bSuperRelevant)
         else if(factory.VehicleClass.Name == 'StealthBadger')
         {
             SVehicleFactory(Other).VehicleClass = class'CSBadgerFix.StealthBadger';
+        }
+        else if(factory.VehicleClass.Name == 'HoverBadger')
+        {
+            SVehicleFactory(Other).VehicleClass = class'CSBadgerFix.HoverBadgerOmni';
         }
         else if(factory.VehicleClass.Name == 'LinkBadger2')
         {
