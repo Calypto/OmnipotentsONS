@@ -1,0 +1,2 @@
+# keeps the script runnable in Git Bash when Git converts line endings
+*.sh text eol=lf

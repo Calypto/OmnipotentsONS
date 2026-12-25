@@ -1,0 +1,256 @@
+// ============================================================================
+// Link Goliath shell
+// The splash damages enemies and heals friendly vehicles, players and nodes.
+// Damage and healing scale with the linkers the tank had when it fired.
+// ============================================================================
+class LinkGoliathShell extends ONSRocketProjectile;
+
+var() float LinkMultiplier;			// Extra damage and healing per linker
+var() float LinkMultiplierCap;		// Highest total multiplier
+var() float PlayerHealMult;			// Share of the healing that players on foot get
+
+var int Links;						// Linkers when fired, sets the colors on clients
+
+// Server only
+var byte InstTeam;
+var float HealAmount;
+var DestroyableObjective HealNode;	// A node's base and energy sphere can both be in the blast, so it's healed once at the end
+var float HealNodeScale;
+
+replication
+{
+	reliable if (bNetInitial && Role == ROLE_Authority)
+		Links;
+}
+
+// Runs before the spawn-time touch check, so a point-blank shell is set up when it explodes
+event BeginPlay()
+{
+	Super.BeginPlay();
+
+	if (Instigator == None)
+		return;
+
+	InstTeam = Instigator.GetTeamNum();
+	InstigatorController = Instigator.Controller;
+	if (LinkTank3(Instigator) != None)
+		Links = LinkTank3(Instigator).Links;
+
+	Damage *= FMin(1.0 + LinkMultiplier * Links, LinkMultiplierCap);
+
+	// TakeDamage applies these to damage, HealDamage doesn't
+	HealAmount = Damage * Instigator.DamageScaling;
+	if (Instigator.HasUDamage())
+		HealAmount *= 2.0;
+}
+
+// ONSRocketProjectile without its trail and orange corona
+simulated function PostBeginPlay()
+{
+	Dir = vector(Rotation);
+	Velocity = Speed * Dir;
+	if (PhysicsVolume.bWaterVolume)
+	{
+		bHitWater = true;
+		Velocity *= 0.6;
+	}
+	if (Level.bDropDetail)
+	{
+		bDynamicLight = false;
+		LightType = LT_None;
+	}
+
+	Super(Projectile).PostBeginPlay();
+}
+
+// Links has replicated by now
+simulated function PostNetBeginPlay()
+{
+	Super.PostNetBeginPlay();
+
+	if (Level.NetMode != NM_DedicatedServer)
+	{
+		SmokeTrailEffect = Spawn(class'LinkGoliathShellTrail', self);
+		if (SmokeTrailEffect != None)
+			LinkGoliathShellTrail(SmokeTrailEffect).SetLinks(Links);
+	}
+}
+
+simulated function Explode(vector HitLocation, vector HitNormal)
+{
+	local LinkGoliathShellExplosion Explosion;
+
+	PlaySound(Sound'WeaponSounds.BExplosion3',, 5.5 * TransientSoundVolume);
+	if (EffectIsRelevant(Location, false))
+	{
+		Explosion = Spawn(class'LinkGoliathShellExplosion',,, HitLocation + HitNormal * 16, rotator(HitNormal) + rot(-16384,0,0));
+		if (Explosion != None)
+			Explosion.SetLinks(Links);
+		if (ExplosionDecal != None && Level.NetMode != NM_DedicatedServer)
+			Spawn(ExplosionDecal, self,, Location, rotator(-HitNormal));
+	}
+
+	BlowUp(HitLocation);
+	Destroy();
+}
+
+// ============================================================================
+// HealFriendly
+// Heals A if it's on our team. Returns true for every teammate, healed or not,
+// because they never take the damage. Our own tank doesn't count.
+// ============================================================================
+function bool HealFriendly(Actor A, float Scale)
+{
+	local Vehicle V;
+	local Pawn P;
+	local DestroyableObjective Node;
+	local int OldHealth;
+
+	// No teams, no healing
+	if (InstTeam == 255 || A == Instigator)
+		return false;
+
+	P = Pawn(A);
+	if (P != None)
+	{
+		if (P.GetTeamNum() != InstTeam)
+			return false;
+
+		V = Vehicle(P);
+		if (V == None)
+		{
+			if (P.Health > 0)
+				P.GiveHealth(HealAmount * PlayerHealMult * Scale, P.HealthMax);
+		}
+		else if (InstigatorController != None)
+		{
+			OldHealth = V.Health;
+			// Score like the other link vehicles, but only for health actually restored
+			if (V.HealDamage(HealAmount * Scale, InstigatorController, MyDamageType) && !V.IsVehicleEmpty()
+				&& ONSPlayerReplicationInfo(InstigatorController.PlayerReplicationInfo) != None)
+				ONSPlayerReplicationInfo(InstigatorController.PlayerReplicationInfo).AddHealBonus(
+					float(V.Health - OldHealth) / Max(class'LinkTank3Gun'.default.VehicleHealScore, 1));
+		}
+		return true;
+	}
+
+	// A power node's energy sphere is owned by its node
+	Node = DestroyableObjective(A);
+	if (Node == None)
+		Node = DestroyableObjective(A.Owner);
+	if (Node == None || Node.DefenderTeamIndex != InstTeam)
+		return false;
+
+	if (Node == HealNode)
+		HealNodeScale = FMax(HealNodeScale, Scale);
+	else
+	{
+		HealPendingNode();
+		HealNode = Node;
+		HealNodeScale = Scale;
+	}
+	return true;
+}
+
+function HealPendingNode()
+{
+	if (HealNode != None)
+	{
+		if (InstigatorController != None)
+			HealNode.HealDamage(HealAmount * HealNodeScale, InstigatorController, MyDamageType);
+		HealNode = None;
+	}
+}
+
+// Damages enemies like the stock shell. Our own tank only takes the unlinked damage.
+function HurtEnemy(Actor A, float Scale, vector HitLocation, vector Push, vector BlastLocation)
+{
+	local float BaseDamage;
+
+	if (A == Instigator)
+		BaseDamage = default.Damage;
+	else
+		BaseDamage = Damage;
+
+	if (Instigator == None || Instigator.Controller == None)
+		A.SetDelayedDamageInstigatorController(InstigatorController);
+	A.TakeDamage(Scale * BaseDamage, Instigator, HitLocation, Push, MyDamageType);
+	if (Vehicle(A) != None && Vehicle(A).Health > 0)
+		Vehicle(A).DriverRadiusDamage(BaseDamage, DamageRadius, InstigatorController, MyDamageType, MomentumTransfer, BlastLocation);
+}
+
+function SplashActor(Actor A, float MinScale, vector BlastLocation)
+{
+	local vector ToActor;
+	local float Dist, Scale;
+
+	ToActor = A.Location - BlastLocation;
+	Dist = FMax(1, VSize(ToActor));
+	Scale = FMax(MinScale, 1 - FMax(0, (Dist - A.CollisionRadius) / DamageRadius));
+	if (!HealFriendly(A, Scale))
+	{
+		ToActor /= Dist;
+		HurtEnemy(A, Scale, A.Location - 0.5 * (A.CollisionHeight + A.CollisionRadius) * ToActor, Scale * MomentumTransfer * ToActor, BlastLocation);
+	}
+}
+
+// Only the server gets here, BlowUp isn't simulated
+simulated function HurtRadius(float DamageAmount, float BlastRadius, class<DamageType> DamageType, float Momentum, vector HitLocation)
+{
+	local Actor A;
+
+	if (bHurtEntry)
+		return;
+
+	bHurtEntry = true;
+	foreach VisibleCollidingActors(class'Actor', A, BlastRadius, HitLocation)
+	{
+		if (A != self && A != HurtWall && A.Role == ROLE_Authority && FluidSurfaceInfo(A) == None)
+		{
+			if (A == LastTouched)
+				LastTouched = None;
+			SplashActor(A, 0, HitLocation);
+		}
+	}
+
+	// Whatever we ran into gets hit even if the blast can't see it
+	if (LastTouched != None && LastTouched != self && LastTouched.Role == ROLE_Authority && FluidSurfaceInfo(LastTouched) == None)
+	{
+		A = LastTouched;
+		LastTouched = None;
+		SplashActor(A, A.CollisionRadius / FMax(1, A.CollisionRadius + A.CollisionHeight), HitLocation);
+	}
+
+	HealPendingNode();
+	bHurtEntry = false;
+}
+
+// Direct vehicle hits come through here, not Touch. Doesn't call Super: a singular
+// function can't enter its singular parent, the call would just be skipped.
+simulated singular function HitWall(vector HitNormal, Actor Wall)
+{
+	if (Role == ROLE_Authority)
+	{
+		if (!Wall.bStatic && !Wall.bWorldGeometry)
+		{
+			if (!HealFriendly(Wall, 1.0))
+				HurtEnemy(Wall, 1.0, Location, MomentumTransfer * Normal(Velocity), Location);
+			HurtWall = Wall;
+		}
+		MakeNoise(1.0);
+	}
+
+	Explode(Location + ExploWallOut * HitNormal, HitNormal);
+	HurtWall = None;
+}
+
+// ============================================================================
+
+defaultproperties
+{
+     LinkMultiplier=0.450000
+     LinkMultiplierCap=3.000000
+     PlayerHealMult=0.350000
+     InstTeam=255
+     MyDamageType=Class'LinkVehiclesOmni.DamTypeLinkGoliathShell'
+}

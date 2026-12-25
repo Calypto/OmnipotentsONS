@@ -1,6 +1,7 @@
 Dependencies:
 #exec obj load File=LinkScorpion3Tex.utx (scorps)
 #exec obj load File=LinkTank3Tex.utx  (linkTanks)
+#exec obj load File=LinkGoliathTex.utx  (linkGoliath)
 ONSToys1Mesh (Mesh from orignal link tank)
 
 
@@ -23,6 +24,13 @@ Health: 900 start, healable to 1250
 Driver Weapon:  Link Turret (plasma blast/link beam) - Link Stacking 1.5
 Secondary Weapon: Plasma Turret (plasma blast/zoom) - Link Stacking 1.0
 Tertiary Weapon:  Link Laser Turret( lasers/zoom) - Link Stacking 1.5 (watch out flyers!)
+
+LinkGoliathOmni: 2 Seats. A Goliath that link stacks.
+Health: 800 (same as the Goliath)
+Driver Weapon:  Goliath cannon (link shell/zoom) - Link Stacking 0.45 per linker, max 3x (300 damage, 435 with 1 linker, 705 with 3, 900 with 5+)
+The shell and its splash damage enemies and heal friendly nodes (full amount), vehicles (35%) and players on foot (35%, up to 100 health). It doesn't heal the Link Goliath itself, and its own splash damage doesn't go up with linkers.
+Shells and the glowing hull accents go from green to gold as it gets linked up.
+Secondary Weapon:  Link Laser Turret (lasers/zoom), same as LinkTank3
 
 VampireTank 2 Seats (Dark theme, faster speed similar to DarkRailTank, 
 Driver Weapoon: Primary LinkBeam (like Alt-Fire on linktank but with self healing) linkstacks with 0.8 multiplier, AltFire- DarkEnergy Shockwave Blast (like Ion tank)) (Note this does NOT harm empty vehicles, but some vehicle types take EXTRA damage)
