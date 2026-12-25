@@ -102,13 +102,16 @@ simulated function DrawHUD(Canvas C)
 simulated event Tick(float DT)
 {
 	Super.Tick( DT );
-	 // this doesn't get called unless Tank has owner (its in tick), only need this in turrets so if no driver link count updates.
-	if (Role == ROLE_Authority && VehicleBase != None && VehicleBase.Owner == None)  VampireTank3(VehicleBase).ResetLinks();
+
+	// The tank recounts its own linkers, but it doesn't tick without a driver, so the gunner does it then
+	if (Role == ROLE_Authority && VehicleBase != None && !VehicleBase.bDriving && Level.TimeSeconds >= VampireTank3(VehicleBase).NextLinkCount)
+		VampireTank3(VehicleBase).ResetLinks();
 }
 
 defaultproperties
 {
      GunClass=Class'LinkVehiclesOmni.VampireTank3SecondaryTurret'
+     bStasis=False // or a dedicated server never ticks this: pawns default to stasis and seats have no physics
      bHasAltFire=True
      CameraBone="rvGUNbody"
      bDrawDriverInTP=False
