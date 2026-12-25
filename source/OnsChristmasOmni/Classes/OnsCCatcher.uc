@@ -39,6 +39,12 @@ var bool bHaveSounds;
 // rest of the client session, so the failing disk search isn't repeated on every map.
 var bool bNoAnnouncerPackage;
 
+// The Grinch "node under construction" and "node destroyed" clips are long. True: at most one of
+// them (red or blue) plays per interval (real seconds), and the player's own announcer speaks in
+// between (see OnsCAnnouncer). False: they play every time. The two limits are independent.
+var bool bLimitConstructionClip, bLimitDestroyedClip;
+var float ConstructionClipInterval, DestroyedClipInterval;
+
 var bool Initialized;
 var bool bFinalTreeSMCouldBeWrong;
 var bool bInitialTreeSMCouldBeWrong;
@@ -134,6 +140,7 @@ local AnnouncerVoice cAnnouncerVoice;
 					Log( "****"@ModuleName$".PostNetBeginPlay: Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName );
 				ReplaceONSSounds( cAnnouncerVoice );
 				}
+			LimitClips();
 			SetTimer( 4, False );
 			}
 		}
@@ -157,6 +164,7 @@ local AnnouncerVoice cAnnouncerVoice;
 				Log( "****"@ModuleName$".Timer: Replacing ONSSounds for"@cAnnouncerVoice.AnnouncerName@", again." );
 			ReplaceONSSounds( cAnnouncerVoice );
 			}
+		LimitClips();
 		}
 }
 
@@ -244,12 +252,36 @@ local int i;
 		}
 }
 
+// Hands the limited clips to an OnsCAnnouncer. Does nothing if it's already in place.
+simulated final function LimitClips()
+{
+local OnsCAnnouncer A;
+
+	if ( !bLimitConstructionClip && !bLimitDestroyedClip )
+		return;
+	A = class'OnsCAnnouncer'.static.Install( Level.GetLocalPlayerController() );
+	if ( A == None )
+		return;
+	if ( bLimitConstructionClip )
+		{
+		A.ConstructionClip[0] = XMasSounds[10];
+		A.ConstructionClip[1] = XMasSounds[11];
+		A.ConstructionInterval = ConstructionClipInterval;
+		}
+	if ( bLimitDestroyedClip )
+		{
+		A.DestroyedClip[0] = XMasSounds[4];
+		A.DestroyedClip[1] = XMasSounds[5];
+		A.DestroyedInterval = DestroyedClipInterval;
+		}
+}
+
 simulated final function ReplaceONSSounds(AnnouncerVoice AV)
 {
 local int i, j, n;
 
 	ResolveXMasSounds();
-	if ( !bHaveSounds )
+	if ( !bHaveSounds || ( OnsCAnnouncer(AV) != None ) )	// OnsCAnnouncer has no sounds of its own
 		return;
 
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
@@ -259,6 +291,10 @@ local int i, j, n;
 	for ( i = 0; i < 16; i++ )
 		{
 		if ( XMasSounds[i] == None )
+			continue;
+		// OnsCAnnouncer plays the limited clips; keep the player's own line
+		if ( ( bLimitConstructionClip && ( ( i == 10 ) || ( i == 11 ) ) )
+			|| ( bLimitDestroyedClip && ( ( i == 4 ) || ( i == 5 ) ) ) )
 			continue;
 		n = AV.CachedSounds.Length;
 		for ( j = 0; j < n; j++ )
@@ -396,6 +432,10 @@ defaultproperties
      DebugLogFlags_Called_Timer=64
      DebugLogFlags_Called_CheckReplacement=128
      ModuleName="OnsCCatcher"
+     bLimitConstructionClip=True
+     ConstructionClipInterval=120.000000
+     bLimitDestroyedClip=True
+     DestroyedClipInterval=60.000000
      SoundName(0)="Red_Powercore_under_attack"
      SoundName(1)="Blue_Powercore_under_attack"
      SoundName(2)="Red_Powercore_destroyed"
