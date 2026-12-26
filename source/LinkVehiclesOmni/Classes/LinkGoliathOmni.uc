@@ -19,6 +19,8 @@ class LinkGoliathOmni extends LinkTank3;
 
 var() color LinkColors[4];		// Shell, muzzle flash and explosion color at 0, 1, 2 and 3+ linkers
 var Material AccentSkins[8];	// Hull and cannon skins at 0, 1, 2 and 3+ linkers: red team, then blue team
+var() float EnginePitchScale;	// Engine start and stop sound pitch, 1.0 is the stock Goliath
+var() Sound EngineStartSound, EngineStopSound;	// instead of StartUpSound and ShutDownSound, which always play at normal pitch
 var LinkGoliathCannon Cannon;	// from Attach, because only the driver's client fills Weapons
 
 // ============================================================================
@@ -129,6 +131,21 @@ simulated event Tick(float DT)
 }
 
 // ============================================================================
+// Engine start and stop sounds, played like the stock ones but with a pitch
+// ============================================================================
+function KDriverEnter(Pawn P)
+{
+	Super.KDriverEnter(P);
+	PlaySound(EngineStartSound, SLOT_None, 1.0,,, EnginePitchScale);
+}
+
+function DriverLeft()
+{
+	Super.DriverLeft();
+	PlaySound(EngineStopSound, SLOT_None, 1.0,,, EnginePitchScale);
+}
+
+// ============================================================================
 // Stock Goliath controls: fire shells, alt fire zooms
 // ============================================================================
 function Fire(optional float F)
@@ -187,6 +204,12 @@ defaultproperties
      LinkColors(1)=(R=175,G=255,B=25,A=255)
      LinkColors(2)=(R=245,G=240,B=25,A=255)
      LinkColors(3)=(R=255,G=185,B=20,A=255)
+
+     EnginePitchScale=0.900000 // Start/stop engine pitch
+     StartUpSound=None
+     ShutDownSound=None
+     EngineStartSound=Sound'ONSVehicleSounds-S.Tank.TankStart01'
+     EngineStopSound=Sound'ONSVehicleSounds-S.Tank.TankStop01'
 
      bNetNotify=True // for PostNetReceive
 

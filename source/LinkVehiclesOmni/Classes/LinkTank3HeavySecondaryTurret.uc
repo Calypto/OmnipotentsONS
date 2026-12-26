@@ -6,6 +6,27 @@ class LinkTank3HeavySecondaryTurret extends ONSWeapon;
 var() sound LinkedFireSound;
 
 // ============================================================================
+// The shooter's client plays its own fire sound, so it has to swap it as well.
+// SpawnProjectile only does it on the server, for everyone else.
+// ============================================================================
+simulated event OwnerEffects()
+{
+	local LinkTank3Heavy Tank;
+
+	if (Role < ROLE_Authority)
+	{
+		if (ONSWeaponPawn(Owner) != None)
+			Tank = LinkTank3Heavy(ONSWeaponPawn(Owner).VehicleBase);
+		if (Tank != None && Tank.Links > 0)
+			FireSoundClass = LinkedFireSound;
+		else
+			FireSoundClass = default.FireSoundClass;
+	}
+
+	Super.OwnerEffects();
+}
+
+// ============================================================================
 // Spawn projectile. Adjust link properties if needed.
 // ============================================================================
 function Projectile SpawnProjectile(class<Projectile> ProjClass, bool bAltFire)

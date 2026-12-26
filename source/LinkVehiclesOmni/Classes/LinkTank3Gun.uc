@@ -127,6 +127,26 @@ simulated function UpdateLinkColor( LinkAttachment.ELinkColor Color )
 }
 
 // ============================================================================
+// The shooter's client plays its own fire sound, so it has to swap it as well.
+// SpawnProjectile only does it on the server, for everyone else.
+// ============================================================================
+simulated event OwnerEffects()
+{
+	local LinkTank3 Tank;
+
+	if (Role < ROLE_Authority)
+	{
+		Tank = LinkTank3(Owner);
+		if (Tank != None && Tank.Links > 0)
+			FireSoundClass = LinkedFireSound;
+		else
+			FireSoundClass = default.FireSoundClass;
+	}
+
+	Super.OwnerEffects();
+}
+
+// ============================================================================
 // Spawn projectile. Adjust link properties if needed.
 // ============================================================================
 function Projectile SpawnProjectile(class<Projectile> ProjClass, bool bAltFire)

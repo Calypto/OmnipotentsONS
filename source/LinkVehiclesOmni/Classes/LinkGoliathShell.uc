@@ -8,6 +8,7 @@ class LinkGoliathShell extends ONSRocketProjectile;
 var() float LinkMultiplier;			// Extra damage and healing per linker
 var() float LinkMultiplierCap;		// Highest total multiplier
 var() float PlayerHealMult;			// Share of the healing that players on foot get
+var() float SelfDamageMult;			// Share of the unlinked damage our own tank takes from its splash, 0 = only the push
 
 var int Links;						// Linkers when fired, sets the colors on clients
 
@@ -162,13 +163,21 @@ function HealPendingNode()
 	}
 }
 
-// Damages enemies like the stock shell. Our own tank only takes the unlinked damage.
+// Damages enemies like the stock shell. Our own tank takes SelfDamageMult of the unlinked damage.
 function HurtEnemy(Actor A, float Scale, vector HitLocation, vector Push, vector BlastLocation)
 {
 	local float BaseDamage;
 
 	if (A == Instigator)
-		BaseDamage = default.Damage;
+	{
+		// Not even a 0 damage hit: TakeDamage destroys a flipped vehicle whatever the amount
+		if (SelfDamageMult <= 0)
+		{
+			PushSelf(HitLocation, Push);
+			return;
+		}
+		BaseDamage = default.Damage * SelfDamageMult;
+	}
 	else
 		BaseDamage = Damage;
 
@@ -177,6 +186,18 @@ function HurtEnemy(Actor A, float Scale, vector HitLocation, vector Push, vector
 	A.TakeDamage(Scale * BaseDamage, Instigator, HitLocation, Push, MyDamageType);
 	if (Vehicle(A) != None && Vehicle(A).Health > 0)
 		Vehicle(A).DriverRadiusDamage(BaseDamage, DamageRadius, InstigatorController, MyDamageType, MomentumTransfer, BlastLocation);
+}
+
+// The push our tank would get from TakeDamage, without the damage
+function PushSelf(vector HitLocation, vector Push)
+{
+	if (Vehicle(Instigator) == None || Instigator.Physics != PHYS_Karma)
+		return;
+
+	Push *= MyDamageType.default.VehicleMomentumScaling * Vehicle(Instigator).MomentumMult;
+	if (Instigator.Location.Z > Level.StallZ)
+		Push.Z = FMin(Push.Z, 0);
+	Instigator.KAddImpulse(Push, HitLocation);
 }
 
 function SplashActor(Actor A, float MinScale, vector BlastLocation)
@@ -251,6 +272,7 @@ defaultproperties
      LinkMultiplier=0.450000
      LinkMultiplierCap=3.000000
      PlayerHealMult=0.350000
+     SelfDamageMult=0.000000
      InstTeam=255
      MyDamageType=Class'LinkVehiclesOmni.DamTypeLinkGoliathShell'
 }

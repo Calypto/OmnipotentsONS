@@ -28,7 +28,7 @@ Tertiary Weapon:  Link Laser Turret( lasers/zoom) - Link Stacking 1.5 (watch out
 LinkGoliathOmni: 2 Seats. A Goliath that link stacks.
 Health: 800 (same as the Goliath)
 Driver Weapon:  Goliath cannon (link shell/zoom) - Link Stacking 0.45 per linker, max 3x (300 damage, 435 with 1 linker, 705 with 3, 900 with 5+)
-The shell and its splash damage enemies and heal friendly nodes (full amount), vehicles (35%) and players on foot (35%, up to 100 health). It doesn't heal the Link Goliath itself, and its own splash damage doesn't go up with linkers.
+The shell and its splash damage enemies and heal friendly nodes (full amount), vehicles (35%) and players on foot (35%, up to 100 health). It doesn't heal the Link Goliath itself, and its own splash only pushes it without damage (SelfDamageMult in LinkGoliathShell).
 Shells and the glowing hull accents go from green to gold as it gets linked up.
 Secondary Weapon:  Link Laser Turret (lasers/zoom), same as LinkTank3
 

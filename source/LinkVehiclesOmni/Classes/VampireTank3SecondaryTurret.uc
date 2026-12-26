@@ -120,6 +120,27 @@ function bool CanAttack(Actor Other)
 
 
 // ============================================================================
+// The shooter's client plays its own fire sound, so it has to swap it as well.
+// SpawnProjectile only does it on the server, for everyone else.
+// ============================================================================
+simulated event OwnerEffects()
+{
+	local VampireTank3 Tank;
+
+	if (Role < ROLE_Authority)
+	{
+		if (ONSWeaponPawn(Owner) != None)
+			Tank = VampireTank3(ONSWeaponPawn(Owner).VehicleBase);
+		if (Tank != None && Tank.Links > 0)
+			FireSoundClass = LinkedFireSound;
+		else
+			FireSoundClass = default.FireSoundClass;
+	}
+
+	Super.OwnerEffects();
+}
+
+// ============================================================================
 // Spawn projectile. Adjust link properties if needed.
 // ============================================================================
 function Projectile SpawnProjectile(class<Projectile> ProjClass, bool bAltFire)
