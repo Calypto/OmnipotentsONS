@@ -29,6 +29,7 @@ LinkGoliathOmni: 2 Seats. A Goliath that link stacks.
 Health: 800 (same as the Goliath)
 Driver Weapon:  Goliath cannon (link shell/zoom) - Link Stacking 0.45 per linker, max 3x (300 damage, 435 with 1 linker, 705 with 3, 900 with 5+)
 The shell and its splash damage enemies and heal friendly nodes (full amount), vehicles (35%) and players on foot (35%, up to 100 health). It doesn't heal the Link Goliath itself, and its own splash only pushes it without damage (SelfDamageMult in LinkGoliathShell).
+The closest teammate within 400 units of the impact is also linked by the Link Goliath for 3 seconds, along with whoever is linking it: a vehicle in use or a player holding a link gun (LinkRadius and LinkDuration in LinkGoliathShell). Another shell renews the link or moves it to a new target, it doesn't stack.
 Shells and the glowing hull accents go from green to gold as it gets linked up.
 Secondary Weapon:  Link Laser Turret (lasers/zoom), same as LinkTank3
 

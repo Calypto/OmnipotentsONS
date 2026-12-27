@@ -2,6 +2,7 @@
 // Link Goliath shell
 // The splash damages enemies and heals friendly vehicles, players and nodes.
 // Damage and healing scale with the linkers the tank had when it fired.
+// The teammate closest to the impact is also linked by the tank for a few seconds.
 // ============================================================================
 class LinkGoliathShell extends ONSRocketProjectile;
 
@@ -9,6 +10,8 @@ var() float LinkMultiplier;			// Extra damage and healing per linker
 var() float LinkMultiplierCap;		// Highest total multiplier
 var() float PlayerHealMult;			// Share of the healing that players on foot get
 var() float SelfDamageMult;			// Share of the unlinked damage our own tank takes from its splash, 0 = only the push
+var() float LinkRadius;				// The closest teammate gets linked if it's this close to the impact. At most DamageRadius.
+var() float LinkDuration;			// Seconds the link lasts. The tank fires every 2.5 s, the rest covers the next shell's flight.
 
 var int Links;						// Linkers when fired, sets the colors on clients
 
@@ -17,6 +20,8 @@ var byte InstTeam;
 var float HealAmount;
 var DestroyableObjective HealNode;	// A node's base and energy sphere can both be in the blast, so it's healed once at the end
 var float HealNodeScale;
+var Pawn LinkTarget;				// Closest teammate found so far, linked at the end
+var float LinkTargetDist;
 
 replication
 {
@@ -163,6 +168,62 @@ function HealPendingNode()
 	}
 }
 
+// Remembers A if it's the closest teammate so far that a link does something for:
+// a vehicle in use, or a player with a link gun in hand. A direct hit always wins.
+function CheckLinkTarget(Actor A, bool bDirectHit, vector BlastLocation)
+{
+	local Pawn P;
+	local float Dist;
+
+	P = Pawn(A);
+	if (ONSWeaponPawn(P) != None && ONSWeaponPawn(P).VehicleBase != None)
+		P = ONSWeaponPawn(P).VehicleBase;
+	if (P == None || P == Instigator || P.Health <= 0 || InstTeam == 255 || P.GetTeamNum() != InstTeam)
+		return;
+
+	if (bDirectHit)
+		Dist = -1000000;
+	else
+		Dist = VSize(P.Location - BlastLocation) - P.CollisionRadius;
+	if (Dist > LinkRadius || (LinkTarget != None && Dist >= LinkTargetDist))
+		return;
+
+	if (Vehicle(P) != None)
+	{
+		if (Vehicle(P).IsVehicleEmpty())
+			return;
+	}
+	else if (LinkGun(P.Weapon) == None)
+		return;
+
+	LinkTarget = P;
+	LinkTargetDist = Dist;
+}
+
+// Makes our tank a linker of LinkTarget for LinkDuration seconds. The tank has a single
+// link, like a beam: another shell renews it or moves it to a new target.
+function StartLink()
+{
+	local LinkGoliathShellLink Link, L;
+
+	if (LinkTarget == None || Instigator == None || InstigatorController == None)
+		return;
+
+	foreach DynamicActors(class'LinkGoliathShellLink', L)
+	{
+		if (L.Owner == Instigator)
+		{
+			Link = L;
+			break;
+		}
+	}
+	if (Link == None)
+		Link = Spawn(class'LinkGoliathShellLink', Instigator);
+	if (Link != None)
+		Link.LinkTo(LinkTarget, InstigatorController, LinkDuration);
+	LinkTarget = None;
+}
+
 // Damages enemies like the stock shell. Our own tank takes SelfDamageMult of the unlinked damage.
 function HurtEnemy(Actor A, float Scale, vector HitLocation, vector Push, vector BlastLocation)
 {
@@ -228,6 +289,7 @@ simulated function HurtRadius(float DamageAmount, float BlastRadius, class<Damag
 	{
 		if (A != self && A != HurtWall && A.Role == ROLE_Authority && FluidSurfaceInfo(A) == None)
 		{
+			CheckLinkTarget(A, A == LastTouched, HitLocation);
 			if (A == LastTouched)
 				LastTouched = None;
 			SplashActor(A, 0, HitLocation);
@@ -239,10 +301,12 @@ simulated function HurtRadius(float DamageAmount, float BlastRadius, class<Damag
 	{
 		A = LastTouched;
 		LastTouched = None;
+		CheckLinkTarget(A, true, HitLocation);
 		SplashActor(A, A.CollisionRadius / FMax(1, A.CollisionRadius + A.CollisionHeight), HitLocation);
 	}
 
 	HealPendingNode();
+	StartLink();
 	bHurtEntry = false;
 }
 
@@ -256,6 +320,7 @@ simulated singular function HitWall(vector HitNormal, Actor Wall)
 		{
 			if (!HealFriendly(Wall, 1.0))
 				HurtEnemy(Wall, 1.0, Location, MomentumTransfer * Normal(Velocity), Location);
+			CheckLinkTarget(Wall, true, Location);
 			HurtWall = Wall;
 		}
 		MakeNoise(1.0);
@@ -273,6 +338,8 @@ defaultproperties
      LinkMultiplierCap=3.000000
      PlayerHealMult=0.350000
      SelfDamageMult=0.000000
+     LinkRadius=400.000000
+     LinkDuration=3.000000
      InstTeam=255
      MyDamageType=Class'LinkVehiclesOmni.DamTypeLinkGoliathShell'
 }
