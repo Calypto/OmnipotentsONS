@@ -1,0 +1,4 @@
+OBJ LOAD FILE=G:\UT2004\OnsChristmasOmni\Original\MutCandyCanesV11.u
+OBJ SAVEPACKAGE PACKAGE=MutCandyCanesV11 FILE=G:\UT2004\CaneCarrierTmp\dummy.u WARN=0
+OBJ RENAME OLDPACKAGE=MutCandyCanesV11 OLDNAME=CandyCaneUsx NEWPACKAGE=CandyCaneRes NEWNAME=CandyCaneUsx
+OBJ SAVEPACKAGE PACKAGE=CandyCaneRes FILE=G:\UT2004\OnsChristmasOmni\Resources\CandyCaneRes.u WARN=0

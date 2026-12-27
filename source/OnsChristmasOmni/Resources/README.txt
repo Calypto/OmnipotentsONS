@@ -5,7 +5,7 @@ Build:  build.bat  (output also copied to System\ here)
 Classes\     decompiled V21 classes, renamed to OnsChristmasOmni, plus fixes needed to compile on 3369:
                - Actor.Mesh / Actor.StaticMesh are const: the energy sphere uses LinkMesh(), cores use
                  SetStaticMesh(). The old "Core.Default.StaticMesh = Tree" writes cannot compile (the
-                 3369 compiler also rejects const through out parameters), so OnsChristmas remembers
+                 3369 compiler also rejects const through out parameters), so OnsChristmasOmni remembers
                  the tree per core class (RememberTreeMesh) and re-applies it in the Tick after a round
                  reset (RestoreTreeMeshes), which is when ONSPowerCore.PowerCoreReset() reads that default.
 Resources\OnsChristmasRes.u
@@ -28,3 +28,31 @@ Models\XMasWreathNull.psk
              face-the-player turn rolled the wreath sideways, and its spin axis was 2.2 deg off
              vertical and 3.4 units off the ring's center.
 Original\    untouched copy of the 2023 OnsChristmasV21.u
+
+Santa bags (added 2026-12-25, from System\MutSantaBagsV11.u, TheCatcher's Santa Bags V1.1)
+Classes\OnsCClient.uc
+             the only replicated actor, one for all players: one network channel per connection. It
+             replaces the per-player OnsCClient and OnsCHats. Each client makes its own trees, hats, bags
+             and heads; the server only sends the options, the tree colors and each player's head count.
+Resources\SantaBagRes.u
+             binary carrier for the bag mesh (k_SantaBag). Made with Tools\MakeBagCarrier.mac, run the same
+             way as MakeCarrier.mac, from a throwaway package folder G:\UT2004\BagCarrierTmp.
+Textures\SantaBagTex*.tga
+             the bag textures, exported from MutSantaBagsV11.u and flipped for UCC. They are imported as
+             DXT1 (43 KB each); the original had them uncompressed (350 KB each).
+Original\MutSantaBagsV11.u
+             untouched copy of the original
+
+Candy canes (added 2026-12-27, from System\MutCandyCanesV11.u, TheCatcher's Candy Canes V1.1)
+Classes\OnsCCandyCane.uc
+             spawned by each client for itself (OnsCClient.PlaceCandyCanes), so the canes take no network
+             channels. The original's were server actors: one channel per visible cane, on top of the
+             locker's own (lockers are bAlwaysRelevant).
+Resources\CandyCaneRes.u
+             binary carrier for the cane mesh (CandyCaneUsx). Made with Tools\MakeCaneCarrier.mac, run the
+             same way as MakeCarrier.mac, from a throwaway package folder G:\UT2004\CaneCarrierTmp.
+Textures\CandyCaneTex.tga
+             the cane texture, exported from MutCandyCanesV11.u and flipped for UCC. Imported as DXT1 with
+             mipmaps (43 KB); the original had it uncompressed without them (256 KB).
+Original\MutCandyCanesV11.u
+             untouched copy of the original

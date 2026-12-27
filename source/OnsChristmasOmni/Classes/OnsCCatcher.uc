@@ -188,7 +188,7 @@ local ONSPowerCore		cONSPowerCore;
 	// A red core shows the red tree unless the sides are swapped (by team, not class: see PostNetBeginPlay).
 	ForEach DynamicActors(Class'ONSPowerCore', cONSPowerCore)
 		{
-		if ( !cONSPowerCore.bFinalCore )
+		if ( !cONSPowerCore.bFinalCore || ( cONSPowerCore.CoreStage == 1 ) )	// 1: destroyed
 			continue;
 		if ( ( cONSPowerCore.default.DefenderTeamIndex == 0 ) != bSwap )
 			{
@@ -468,5 +468,5 @@ defaultproperties
      XMasWreathBlueActiveUtx(1)=FinalBlend'ONSstructureTextures.CoreBreachGroup.PowerNodeBlueFB'
      XMasWreathMesh=SkeletalMesh'OnsChristmasOmni.XMasWreathNull'
      bHidden=True
-     RemoteRole=ROLE_SimulatedProxy
+     RemoteRole=ROLE_None
 }

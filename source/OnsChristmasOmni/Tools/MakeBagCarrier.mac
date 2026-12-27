@@ -1,0 +1,5 @@
+OBJ LOAD FILE=G:\UT2004\OnsChristmasOmni\Original\MutSantaBagsV11.u
+OBJ SAVEPACKAGE PACKAGE=MutSantaBagsV11 FILE=G:\UT2004\BagCarrierTmp\dummy.u WARN=0
+MESH SETTEXTURE MESH=k_SantaBag NUM=0 TEXTURE=Engine.DefaultTexture
+OBJ RENAME OLDPACKAGE=MutSantaBagsV11 OLDNAME=k_SantaBag NEWPACKAGE=SantaBagRes NEWNAME=k_SantaBag
+OBJ SAVEPACKAGE PACKAGE=SantaBagRes FILE=G:\UT2004\OnsChristmasOmni\Resources\SantaBagRes.u WARN=0

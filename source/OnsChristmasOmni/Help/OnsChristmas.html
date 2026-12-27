@@ -83,6 +83,8 @@ If both UAX files are installed the HQ UAX file will be the default.<br>
 <br>
 If neither of the UAX files are installed, there will be no Grinch sound snipets played for major ONS events.<br>
 <br>
+The Grinch sounds for a node under construction and a destroyed node are long, so they play at most once every 2 minutes and once every minute.  In between, you hear the normal line from the announcer you selected.<br>
+<br>
 <br>
 <font size="4" face="Arial, Helvetica, sans-serif">Setup Sound Option:</font><br>
 <br>
@@ -103,6 +105,37 @@ If you are using an HTTP redirect site for your server, copy one or both of thes
 <br>
 <a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasAnnouncerHQ.uax.uz2">OnsChristmasAnnouncerHQ.uax.uz2</a> (2.8 MB)<br>
 <a href="http://www.Majhi.com/UT2004/OnsChristmas/OnsChristmasAnnouncerLQ.uax.uz2">OnsChristmasAnnouncerLQ.uax.uz2</a> (782 KB)<br>
+<br>
+<br>
+<font size="5" face="Arial, Helvetica, sans-serif"><center>Santa Bags</center></font><br>
+<br>
+Every player carries a Santa bag that fills up with the heads of their victims and spills them when the player dies.  It works in all game types.  If the separate Santa Bags mutator is also running, these bags stay off.<br>
+<br>
+The options are in the game rules (Rules tab or WebAdmin) or in the server's UT2004.ini:<br>
+<br>
+[OnsChristmasOmni.OnsChristmasOmni]<br>
+bSantaBags=True (False turns the bags off)<br>
+bTeamColoredBags=False (True colors the bags by team)<br>
+MaxBagHeads=6 (0: no heads, the bags are always full size)<br>
+InitialBagHeads=0<br>
+EmptyBagDepthPercent=0.330000<br>
+EmptyBagWidthPercent=0.500000<br>
+<br>
+Players can limit the heads that fall out of each bag in their own UT2004.ini (-1: no limit):<br>
+<br>
+[OnsChristmasOmni.OnsCBag]<br>
+MinDroppedHeads=-1<br>
+MaxDroppedHeads=-1<br>
+<br>
+<br>
+<font size="5" face="Arial, Helvetica, sans-serif"><center>Candy Canes</center></font><br>
+<br>
+The center post of every weapon locker becomes a candy cane.  It works in all game types.  If the separate Candy Canes mutator is also running, these canes stay off.<br>
+<br>
+The option is in the game rules (Rules tab or WebAdmin) or in the server's UT2004.ini:<br>
+<br>
+[OnsChristmasOmni.OnsChristmasOmni]<br>
+bCandyCanes=True (False turns the candy canes off)<br>
 <br>
 <br>
 <font size="4" face="Arial, Helvetica, sans-serif">Distribution Files:</font><br>

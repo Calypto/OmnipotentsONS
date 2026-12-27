@@ -28,6 +28,19 @@ var config string PressUseToTeleportString;
 var config string PowerCoresAreDrainingString;
 var config string UnhealablePowerCoreString;
 var config bool AlwaysUseCaps;
+
+// Santa bags (from TheCatcher's Santa Bags V1.1). bSantaBags turns them on or off.
+var config bool bSantaBags;
+var config bool bTeamColoredBags;
+var config int  MaxBagHeads;		// 0: no heads, always full-size bags
+var config int  InitialBagHeads;
+var config float EmptyBagDepthPercent, EmptyBagWidthPercent;	// size of an empty bag (0-1)
+var localized string BagDisplayText[4], BagDescText[4];
+
+// Candy canes on the weapon lockers (from TheCatcher's Candy Canes V1.1).
+var config bool bCandyCanes;
+var localized string CandyCanesDisplayText, CandyCanesDescText;
+
 var config int DebugLogFlags;
 var int DebugLogFlags_Info;
 var int DebugLogFlags_Tick;
@@ -40,7 +53,7 @@ var int DebugLogFlags_Called_CheckReplacement;
 var string ModuleName;
 
 var bool bInitialized;
-var bool bTimerCalled;
+var bool bOptionsSet;
 var bool bUseCaps;
 var bool bActive;
 var bool bFinalTreeSMCouldBeWrong;
@@ -57,7 +70,8 @@ var Material XMasWreathRedActiveUtx[2];
 var Material XMasWreathBlueConstructingUtx[2];
 var Material XMasWreathBlueActiveUtx[2];
 var mesh XMasWreathMesh;
-var array<OnsCClient> acOnsCClient;
+var OnsCClient Client;		// the one replicated actor, shared by all players
+var OnsCRules Rules;		// only with bags that collect heads
 // Tree mesh each core class should show. Actor.StaticMesh is const, so the core classes'
 // Default.StaticMesh cannot be set from script; ONSPowerCore.PowerCoreReset() puts that
 // default back on a round reset, and Tick() then restores the tree (bRestoreTreeMeshes).
@@ -65,7 +79,6 @@ var array< class<ONSPowerCore> > TreeCoreClasses;
 var array<StaticMesh> TreeCoreMeshes;
 var bool bRestoreTreeMeshes;
 
-var int CurrentID;
 function PostBeginPlay()
 {
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
@@ -83,6 +96,8 @@ function PostBeginPlay()
 	log("# Config: UT2004.ini");
 	log("# [OnsChristmasOmni.OnsChristmasOmni]");
 	log("# AlwaysUseCaps="$AlwaysUseCaps);
+	log("# bSantaBags="$bSantaBags);
+	log("# bCandyCanes="$bCandyCanes);
 
 	if ( ! bInitialized )
 		{
@@ -96,7 +111,6 @@ function PostBeginPlay()
 			bFinalTreeSMCouldBeWrong = True;
 			bInitialTreeSMCouldBeWrong = True;
 			iTimerCount = 3;
-			CurrentID = 0;
 				
 			if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
 				Log( "****"@ModuleName$".PostBeginPlay: Replacing Onslaught Messages" );
@@ -107,7 +121,7 @@ function PostBeginPlay()
 		}
 }
 
-// Tick only has Onslaught work to do (player joins, tree fixes), so it stays off in other games.
+// Tick only has Onslaught work to do (setup, tree fixes), so it stays off in other games.
 // Disabled here, not in PostBeginPlay: SetInitialState's GotoState would re-enable it.
 simulated event SetInitialState()
 {
@@ -116,7 +130,76 @@ simulated event SetInitialState()
 		Disable('Tick');
 }
 
-// The Santa hats are client-side (OnsCHats, spawned in Timer): no ModifyPlayer needed.
+// Decides which options apply and tells the clients. Called on the first Tick or Timer, when all
+// mutators are there.
+final function SetupOptions()
+{
+local Mutator M;
+local bool bUseBags, bUseCanes;
+
+	bOptionsSet = True;
+	bUseBags = bSantaBags;
+	bUseCanes = bCandyCanes;
+
+	// Look for other Santa Cap, Santa Bag and Candy Cane mutators and disable ours if they exist
+	for ( M=Level.Game.BaseMutator; M!=None; M=M.NextMutator )
+		{
+		if ( bUseCaps && !AlwaysUseCaps && ( ( M.GroupName == "Capture The Tree" ) || ( M.GroupName == "SantaHat" ) ) )
+			{
+			Log( "****"@ModuleName$".SetupOptions: Found"@M.GroupName$", not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
+			bUseCaps = False;
+			}
+		else if ( bUseBags && ( M.GroupName == "SantaBags" ) )
+			{
+			Log( "****"@ModuleName$".SetupOptions: Found the Santa Bags mutator, not using ONS Christmas Santa Bags!" );
+			bUseBags = False;
+			}
+		else if ( bUseCanes && ( M.GroupName == "CandyCanes" ) )
+			{
+			Log( "****"@ModuleName$".SetupOptions: Found the Candy Canes mutator, not using ONS Christmas Candy Canes!" );
+			bUseCanes = False;
+			}
+		}
+
+	if ( !bActive && !bUseCaps && !bUseBags && !bUseCanes )
+		return;
+
+	Client = Spawn(class'OnsCClient');
+	if ( Client == None )
+		{
+		Log( "****"@ModuleName$".SetupOptions: Could not spawn OnsCClient");
+		return;
+		}
+	Client.bTrees = bActive;
+	Client.bHats = bUseCaps;
+	Client.bCandyCanes = bUseCanes;
+	if ( !bUseBags )
+		return;
+
+	Client.bBags = True;
+	Client.bTeamColoredBags = bTeamColoredBags;
+	Client.MaxBagHeads = Clamp( MaxBagHeads, 0, 99 );
+	Client.InitialBagHeads = Clamp( InitialBagHeads, 0, Client.MaxBagHeads );
+	Client.EmptyBagWidth = EmptyBagWidthPercent;
+	Client.EmptyBagDepth = EmptyBagDepthPercent;
+	if ( Client.MaxBagHeads > 0 )
+		{
+		Rules = Spawn(class'OnsCRules');
+		if ( Rules != None )
+			{
+			Rules.Client = Client;
+			Level.Game.AddGameModifier( Rules );
+			}
+		}
+}
+
+// The hats and bags are client-side (OnsCClient); only the head count starts over here.
+function ModifyPlayer(Pawn Other)
+{
+	if ( ( Rules != None ) && ( Other.PlayerReplicationInfo != None ) )
+		Client.ResetHeads( Other.PlayerReplicationInfo.PlayerID );
+	Super.ModifyPlayer(Other);
+}
 
 simulated function Reset()
 {
@@ -135,53 +218,27 @@ simulated function Reset()
 	bFinalTreeSMCouldBeWrong = True;
 	iTimerCount = 3;
 	SetTimer( 2, True );	
+	Enable('Tick');
 }
 
 simulated function Timer()
 {
-local int				i;
 local bool				bSwap;
 local ONSOnslaughtGame	cONSOnslaughtGame;
 local ONSPowerCore		cONSPowerCoreRed, cONSPowerCoreBlue;
-local Mutator M;
 
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_Timer ) )
 		Log( "****"@ModuleName$".Timer: Called" );
 
-	if ( ! bTimerCalled )	// If this is the first time
-		{					// Look for other Santa Cap mutators and disable us if they exist
-		bTimerCalled = True;
-		if ( ! AlwaysUseCaps )
-			{
-			for ( M=Level.Game.BaseMutator; M!=None; M=M.NextMutator )
-				{
-				if ( M.GroupName == "Capture The Tree" )
-					{
-					Log( "****"@ModuleName$".Timer: Found Capture The Tree, not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
-					bUseCaps = False;
-					break;
-					}
-				if ( M.GroupName == "SantaHat" )
-					{
-					Log( "****"@ModuleName$".Timer: Found SantaHat, not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
-					bUseCaps = False;
-					break;
-					}
-				}
-			}
+	if ( ! bOptionsSet )
+		SetupOptions();
 
-		// Spawned once the other hat mutators are ruled out, so it never has to be taken back
-		// (it is bNetTemporary: clients would never hear of its removal).
-		if ( bUseCaps )
-			Spawn(class'OnsCHats');
-
-		if ( ! bActive )	// not Onslaught
-			{
-			SetTimer( 0, False );
-			return;
-			}
+	if ( ! bActive )	// not Onslaught
+		{
+		SetTimer( 0, False );
+		return;
 		}
-		
+
 	if ( iTimerCount > 0 )
 		{
 		cONSOnslaughtGame = ONSOnslaughtGame( Level.Game );
@@ -215,15 +272,8 @@ local Mutator M;
 				Log( "****"@ModuleName$".Timer: Changing PowerCore"@cONSOnslaughtGame.FinalCore[1]@"StaticMesh to StaticMesh with Blue Texture");
 				}
 
-			for (i = 0; i < acOnsCClient.length; i++)
-				{
-				if ( acOnsCClient[ i ] != None )
-					{
-					if ( 0 != ( DebugLogFlags & DebugLogFlags_Timer ) )
-						Log( "****"@ModuleName$".Timer: Calling UpdateTrees for Player Number:"@i );
-					acOnsCClient[ i ].UpdateTrees( bSwap, 0 );
-					}
-				}
+			if ( Client != None )
+				Client.UpdateTrees( bSwap );
 			}
 
 		iTimerCount--;
@@ -240,35 +290,22 @@ local Mutator M;
 		}
 }
 
-// Only runs in Onslaught (see SetInitialState).
+// Only runs in Onslaught (see SetInitialState), and only while the trees need checking.
 simulated function Tick(float DeltaTime)
 {
-local Controller C;
 local ONSOnslaughtGame cONSOnslaughtGame;
 local ONSPowerCore cONSPowerCoreRed, cONSPowerCoreBlue;
 
 	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called_Tick ) )
 		Log( "****"@ModuleName$".Tick: Called" );
 
+	if ( ! bOptionsSet )
+		SetupOptions();
+
 	if ( bRestoreTreeMeshes )
 		{
 		bRestoreTreeMeshes = False;
 		RestoreTreeMeshes();
-		}
-
-	// Look for New Players
-	while ( Level.Game.CurrentID > CurrentID ) // at least one new player has joined
-		{
-		// Re-doing this for loop for each while invocation is sort of kludgy, 
-		// but if a player leaves while we are in the loop, 
-		// the loop context appears to get corrupted and we will error out
-		for( C=Level.ControllerList; C!=None; C=C.NextController )
-			if ( ( PlayerController(C) != None ) && ( C.PlayerReplicationInfo != None ) && ( C.PlayerReplicationInfo.PlayerID == CurrentID ) )
-				break;
-		CurrentID++;
-
-		if ( C != None )	// the loop only stops early on a PlayerController
-			PlayerJoin(PlayerController(C));
 		}
 
 	// Check the tree colors
@@ -280,6 +317,7 @@ local ONSPowerCore cONSPowerCoreRed, cONSPowerCoreBlue;
 			// Without side swapping there is nothing to correct; Reset() re-arms both checks.
 			bInitialTreeSMCouldBeWrong = False;
 			bFinalTreeSMCouldBeWrong = False;
+			Disable('Tick');
 			return;
 			}
 
@@ -318,60 +356,8 @@ local ONSPowerCore cONSPowerCoreRed, cONSPowerCoreBlue;
 				}
 			}
 		}
-}
-
-//------------------------------------------------------------------------------------------------
-final function PlayerJoin(PlayerController Player)
-{
-	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$".PlayerJoin: Called" );
-
-	if(!Player.IsA('XPlayer')) // weed out spectators and non-players.
-		return;   
-
-	if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-		Log( "****"@ModuleName$".PlayerJoin: Player Number:"@Player.PlayerReplicationInfo.PlayerID@Player.PlayerReplicationInfo.PlayerName $ ", " $ Player.GetPlayerNetworkAddress());
-	AddClientReplicationInfo(Player);
-}
-
-//------------------------------------------------------------------------------------------------
-final function AddClientReplicationInfo(PlayerController Player)
-{
-local OnsCClient cOnsCClient;
-
-	if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
-		Log( "****"@ModuleName$".AddClientReplicationInfo: Called" );
-
-	Log( "****"@ModuleName$".AddClientReplicationInfo: Spawning OnsCClient");
-	cOnsCClient = Spawn(class 'OnsChristmasOmni.OnsCClient',Player,,Player.Location);
-	if (cOnsCClient==None)
-		{
-		Log( "****"@ModuleName$".AddClientReplicationInfo:  Could not spawn OnsCClient");
-		}
 	else
-		{
-		cOnsCClient.VersionNumber = 2.1;
-		acOnsCClient[ acOnsCClient.Length ] = cOnsCClient;
-		if ( 0 != ( DebugLogFlags & DebugLogFlags_Info ) )
-			Log( "****"@ModuleName$".AddClientReplicationInfo: Spawned OnsCClient");
-		}
-		
-}
-
-// Drop the leaving player's OnsCClient (it would otherwise outlive its owner for the rest of the map).
-function NotifyLogout(Controller Exiting)
-{
-local int i;
-
-	for ( i = acOnsCClient.Length - 1; i >= 0; i-- )
-		if ( ( acOnsCClient[i] == None ) || ( acOnsCClient[i].Owner == Exiting ) )
-			{
-			if ( acOnsCClient[i] != None )
-				acOnsCClient[i].Destroy();
-			acOnsCClient.Remove(i, 1);
-			}
-
-	Super.NotifyLogout(Exiting);
+		Disable('Tick');	// until Reset()
 }
 
 // The message strings are class defaults and outlive the map: put the stock ones back.
@@ -548,8 +534,47 @@ local int i, j;
 		}
 }
 
+static function FillPlayInfo(PlayInfo PlayInfo)
+{
+	Super.FillPlayInfo(PlayInfo);
+
+	PlayInfo.AddSetting(default.RulesGroup, "bSantaBags", default.BagDisplayText[0], 0, 1, "Check");
+	PlayInfo.AddSetting(default.RulesGroup, "bTeamColoredBags", default.BagDisplayText[1], 0, 1, "Check");
+	PlayInfo.AddSetting(default.RulesGroup, "MaxBagHeads", default.BagDisplayText[2], 0, 1, "Text", "2;0:99");
+	PlayInfo.AddSetting(default.RulesGroup, "InitialBagHeads", default.BagDisplayText[3], 0, 1, "Text", "2;0:99");
+	PlayInfo.AddSetting(default.RulesGroup, "bCandyCanes", default.CandyCanesDisplayText, 0, 1, "Check");
+}
+
+static event string GetDescriptionText(string PropName)
+{
+	switch ( PropName )
+		{
+		case "bSantaBags":			return default.BagDescText[0];
+		case "bTeamColoredBags":	return default.BagDescText[1];
+		case "MaxBagHeads":			return default.BagDescText[2];
+		case "InitialBagHeads":		return default.BagDescText[3];
+		case "bCandyCanes":			return default.CandyCanesDescText;
+		}
+	return Super.GetDescriptionText(PropName);
+}
+
 defaultproperties
 {
+     bSantaBags=True
+     bCandyCanes=True
+     MaxBagHeads=6
+     EmptyBagDepthPercent=0.330000
+     EmptyBagWidthPercent=0.500000
+     BagDisplayText(0)="Santa Bags"
+     BagDisplayText(1)="Team Colored Santa Bags"
+     BagDisplayText(2)="Santa Bag Maximum Heads"
+     BagDisplayText(3)="Santa Bag Initial Heads"
+     BagDescText(0)="Give every player a Santa bag that fills up with the heads of their victims."
+     BagDescText(1)="Color the Santa bags by team instead of making them all red."
+     BagDescText(2)="How many heads fit in a Santa bag. If 0, the bags are always full size and hold no heads."
+     BagDescText(3)="How many heads are in a new Santa bag. Each frag adds one."
+     CandyCanesDisplayText="Candy Canes"
+     CandyCanesDescText="Turn the center post of every weapon locker into a candy cane."
      RedTeamPowerCoreString="Red Team Wreath Constructed!"
      BlueTeamPowerCoreString="Blue Team Wreath Constructed!"
      RedPowerCoreAttackedString="Red Team Christmas Tree is under Attack!"
