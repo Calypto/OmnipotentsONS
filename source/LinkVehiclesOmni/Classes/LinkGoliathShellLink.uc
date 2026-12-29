@@ -14,24 +14,18 @@ var int GunLinks;
 // Starts the link. When another shell lands before it runs out, renews it or moves it to a new target.
 function LinkTo(Pawn Target, Controller C, float Duration)
 {
-	local bool bNew;
-
 	Healer = C;
 	LifeSpan = Duration;
 
 	RemoveGunLinks();
 	if (LinkedPawn != Target)
 	{
-		bNew = true;
 		LinkedPawn = Target;
 		SetTimer(0.1, true);
 	}
 	if (Vehicle(Target) == None)
 		AddGunLinks();
 	Timer();
-
-	if (bNew && !bDeleteMe)
-		Target.PlaySound(Sound'WeaponSounds.LinkGun.LinkActivated', SLOT_None);
 }
 
 event Timer()

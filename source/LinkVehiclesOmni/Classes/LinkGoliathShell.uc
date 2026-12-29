@@ -11,6 +11,8 @@ var() float LinkMultiplierCap;		// Highest total multiplier
 var() float PlayerHealMult;			// Share of the healing that players on foot get
 var() float SelfDamageMult;			// Share of the unlinked damage our own tank takes from its splash, 0 = only the push
 var() float LinkRadius;				// The closest teammate gets linked if it's this close to the impact. At most DamageRadius.
+var() Sound LinkSound;				// Played when the shell heals or links something
+var() float LinkSoundVolume;		// 2.0 is the loudest
 var() float LinkDuration;			// Seconds the link lasts. The tank fires every 2.5 s, the rest covers the next shell's flight.
 
 var int Links;						// Linkers when fired, sets the colors on clients
@@ -22,6 +24,7 @@ var DestroyableObjective HealNode;	// A node's base and energy sphere can both b
 var float HealNodeScale;
 var Pawn LinkTarget;				// Closest teammate found so far, linked at the end
 var float LinkTargetDist;
+var Actor SoundTarget;				// What LinkSound plays on: something we healed, or who we linked
 
 replication
 {
@@ -125,17 +128,20 @@ function bool HealFriendly(Actor A, float Scale)
 		V = Vehicle(P);
 		if (V == None)
 		{
-			if (P.Health > 0)
-				P.GiveHealth(HealAmount * PlayerHealMult * Scale, P.HealthMax);
+			if (P.Health > 0 && P.GiveHealth(HealAmount * PlayerHealMult * Scale, P.HealthMax))
+				SoundTarget = P;
 		}
 		else if (InstigatorController != None)
 		{
 			OldHealth = V.Health;
 			// Score like the other link vehicles, but only for health actually restored
-			if (V.HealDamage(HealAmount * Scale, InstigatorController, MyDamageType) && !V.IsVehicleEmpty()
-				&& ONSPlayerReplicationInfo(InstigatorController.PlayerReplicationInfo) != None)
-				ONSPlayerReplicationInfo(InstigatorController.PlayerReplicationInfo).AddHealBonus(
-					float(V.Health - OldHealth) / Max(class'LinkTank3Gun'.default.VehicleHealScore, 1));
+			if (V.HealDamage(HealAmount * Scale, InstigatorController, MyDamageType))
+			{
+				SoundTarget = V;
+				if (!V.IsVehicleEmpty() && ONSPlayerReplicationInfo(InstigatorController.PlayerReplicationInfo) != None)
+					ONSPlayerReplicationInfo(InstigatorController.PlayerReplicationInfo).AddHealBonus(
+						float(V.Health - OldHealth) / Max(class'LinkTank3Gun'.default.VehicleHealScore, 1));
+			}
 		}
 		return true;
 	}
@@ -162,8 +168,8 @@ function HealPendingNode()
 {
 	if (HealNode != None)
 	{
-		if (InstigatorController != None)
-			HealNode.HealDamage(HealAmount * HealNodeScale, InstigatorController, MyDamageType);
+		if (InstigatorController != None && HealNode.HealDamage(HealAmount * HealNodeScale, InstigatorController, MyDamageType))
+			SoundTarget = HealNode;
 		HealNode = None;
 	}
 }
@@ -220,8 +226,25 @@ function StartLink()
 	if (Link == None)
 		Link = Spawn(class'LinkGoliathShellLink', Instigator);
 	if (Link != None)
+	{
 		Link.LinkTo(LinkTarget, InstigatorController, LinkDuration);
+		if (!Link.bDeleteMe)
+			SoundTarget = LinkTarget;
+	}
 	LinkTarget = None;
+}
+
+// One sound per shell, however many teammates it reached. It plays on the target like the link
+// gun's, and the tank's driver gets their own because the target is usually too far away to hear.
+function PlayLinkSound()
+{
+	if (SoundTarget == None)
+		return;
+
+	SoundTarget.PlaySound(LinkSound, SLOT_None, LinkSoundVolume);
+	if (PlayerController(InstigatorController) != None)
+		PlayerController(InstigatorController).ClientPlaySound(LinkSound, true, LinkSoundVolume, SLOT_None);
+	SoundTarget = None;
 }
 
 // Damages enemies like the stock shell. Our own tank takes SelfDamageMult of the unlinked damage.
@@ -307,6 +330,7 @@ simulated function HurtRadius(float DamageAmount, float BlastRadius, class<Damag
 
 	HealPendingNode();
 	StartLink();
+	PlayLinkSound();
 	bHurtEntry = false;
 }
 
@@ -340,6 +364,8 @@ defaultproperties
      SelfDamageMult=0.000000
      LinkRadius=400.000000
      LinkDuration=3.000000
+     LinkSound=Sound'WeaponSounds.LinkGun.LinkActivated'
+     LinkSoundVolume=0.500000
      InstTeam=255
      MyDamageType=Class'LinkVehiclesOmni.DamTypeLinkGoliathShell'
 }

@@ -74,6 +74,7 @@ simulated function UpdatePrecacheMaterials()
 defaultproperties
 {
      ProjectileClass=Class'LinkVehiclesOmni.LinkGoliathShell'
+     Spread=0.000000
      FireSoundClass=None
      CannonFireSound=Sound'ONSVehicleSounds-S.TankFire01'
      FireSoundPitch=0.950000

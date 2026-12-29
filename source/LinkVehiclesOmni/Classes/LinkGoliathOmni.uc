@@ -330,7 +330,7 @@ defaultproperties
      Skins(1)=Texture'VMVehicles-TX.HoverTankGroup.tankTreads'
      Skins(2)=Texture'VMVehicles-TX.HoverTankGroup.tankTreads'
      Health=800
-     HealthMax=800.000000
+     HealthMax=1200.000000
      DestroyedVehicleMesh=StaticMesh'ONSDeadVehicles-SM.TankDead'
      DestructionEffectClass=Class'Onslaught.ONSVehicleExplosionEffect'
      DisintegrationEffectClass=Class'Onslaught.ONSVehDeathHoverTank'
