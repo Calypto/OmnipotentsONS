@@ -116,7 +116,7 @@ defaultproperties
          StartVelocityRange=(X=(Min=30.000000,Max=50.000000),Y=(Min=-15.000000,Max=15.000000),Z=(Min=-10.000000,Max=10.000000))
          AddVelocityMultiplierRange=(X=(Min=0.900000,Max=0.950000),Y=(Min=0.900000,Max=0.950000),Z=(Min=0.900000,Max=0.950000))
      End Object
-     Emitters(0)=SpriteEmitter'Badgers_V2beta3.FlameBadgerFlamethrowerEmitter.PilotFlame'
+     Emitters(0)=SpriteEmitter'CSBadgerFix.FlameBadgerFlamethrowerEmitter.PilotFlame'
 
      Begin Object Class=SpriteEmitter Name=FireSpray
          UseDirectionAs=PTDU_Right
@@ -143,7 +143,7 @@ defaultproperties
          StartVelocityRange=(X=(Min=1500.000000,Max=2000.000000),Y=(Max=20.000000),Z=(Min=-20.000000,Max=20.000000))
          AddVelocityMultiplierRange=(X=(Min=0.900000,Max=0.900000),Y=(Min=0.900000,Max=0.900000),Z=(Min=0.900000,Max=0.900000))
      End Object
-     Emitters(1)=SpriteEmitter'Badgers_V2beta3.FlameBadgerFlamethrowerEmitter.FireSpray'
+     Emitters(1)=SpriteEmitter'CSBadgerFix.FlameBadgerFlamethrowerEmitter.FireSpray'
 
      Begin Object Class=SpriteEmitter Name=FireCloud
          UseCollision=True
@@ -180,7 +180,7 @@ defaultproperties
          VelocityLossRange=(X=(Min=0.900000,Max=1.000000),Y=(Min=0.900000,Max=1.000000),Z=(Min=0.900000,Max=1.000000))
          AddVelocityMultiplierRange=(X=(Min=0.900000,Max=0.900000),Y=(Min=0.900000,Max=0.900000),Z=(Min=0.900000,Max=0.900000))
      End Object
-     Emitters(2)=SpriteEmitter'Badgers_V2beta3.FlameBadgerFlamethrowerEmitter.FireCloud'
+     Emitters(2)=SpriteEmitter'CSBadgerFix.FlameBadgerFlamethrowerEmitter.FireCloud'
 
      bNoDelete=False
 }

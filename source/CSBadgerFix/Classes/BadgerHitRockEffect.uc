@@ -44,7 +44,7 @@ defaultproperties
          LifetimeRange=(Max=5.000000)
          StartVelocityRange=(X=(Min=-750.000000,Max=750.000000),Y=(Min=-750.000000,Max=750.000000),Z=(Min=-100.000000,Max=1000.000000))
      End Object
-     Emitters(0)=SpriteEmitter'Badgers_V2beta3.BadgerHitRockEffect.SpriteEmitter1'
+     Emitters(0)=SpriteEmitter'CSBadgerFix.BadgerHitRockEffect.SpriteEmitter1'
 
      Begin Object Class=SpriteEmitter Name=SpriteEmitter2
          UseDirectionAs=PTDU_Up
@@ -77,7 +77,7 @@ defaultproperties
          AddVelocityFromOtherEmitter=0
          AddVelocityMultiplierRange=(X=(Min=0.100000,Max=0.100000),Y=(Min=0.100000,Max=0.100000),Z=(Min=0.100000,Max=0.100000))
      End Object
-     Emitters(1)=SpriteEmitter'Badgers_V2beta3.BadgerHitRockEffect.SpriteEmitter2'
+     Emitters(1)=SpriteEmitter'CSBadgerFix.BadgerHitRockEffect.SpriteEmitter2'
 
      Begin Object Class=SpriteEmitter Name=SpriteEmitter3
          UseColorScale=True
@@ -115,7 +115,7 @@ defaultproperties
          RotateVelocityLossRange=True
          GetVelocityDirectionFrom=PTVD_AddRadial
      End Object
-     Emitters(3)=SpriteEmitter'Badgers_V2beta3.BadgerHitRockEffect.SpriteEmitter3'
+     Emitters(3)=SpriteEmitter'CSBadgerFix.BadgerHitRockEffect.SpriteEmitter3'
 
      Begin Object Class=SpriteEmitter Name=SpriteEmitter10
          UseColorScale=True
@@ -143,7 +143,7 @@ defaultproperties
          TextureVSubdivisions=4
          LifetimeRange=(Min=0.250000,Max=1.000000)
      End Object
-     Emitters(5)=SpriteEmitter'Badgers_V2beta3.BadgerHitRockEffect.SpriteEmitter10'
+     Emitters(5)=SpriteEmitter'CSBadgerFix.BadgerHitRockEffect.SpriteEmitter10'
 
      Begin Object Class=SpriteEmitter Name=SpriteEmitter265
          UseDirectionAs=PTDU_Right
@@ -169,7 +169,7 @@ defaultproperties
          LifetimeRange=(Min=0.200000,Max=0.900000)
          StartVelocityRange=(X=(Min=-1500.000000,Max=1500.000000),Y=(Min=-1500.000000,Max=1500.000000),Z=(Min=-1700.000000,Max=1500.000000))
      End Object
-     Emitters(6)=SpriteEmitter'Badgers_V2beta3.BadgerHitRockEffect.SpriteEmitter265'
+     Emitters(6)=SpriteEmitter'CSBadgerFix.BadgerHitRockEffect.SpriteEmitter265'
 
      AutoDestroy=True
      bNoDelete=False

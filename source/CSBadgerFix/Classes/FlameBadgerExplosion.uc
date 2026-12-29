@@ -265,7 +265,7 @@ defaultproperties
      Emitters(7)=SpriteEmitter'CSBadgerFix.FlameBadgerExplosion.SpriteEmitter6'
 
      Begin Object Class=MeshEmitter Name=MeshEmitter0
-         StaticMesh=StaticMesh'Badgers_V2Beta3.Wreck.BadgerWreck_Turret'
+         StaticMesh=StaticMesh'Badger_SM.Wreck.BadgerWreck_Turret'
          UseParticleColor=True
          FadeOut=True
          RespawnDeadParticles=False
@@ -286,7 +286,7 @@ defaultproperties
      Emitters(8)=MeshEmitter'CSBadgerFix.FlameBadgerExplosion.MeshEmitter0'
 
      Begin Object Class=MeshEmitter Name=MeshEmitter1
-         StaticMesh=StaticMesh'Badgers_V2Beta3.Wreck.BadgerWreck_Minigun'
+         StaticMesh=StaticMesh'Badger_SM.Wreck.BadgerWreck_Minigun'
          UseParticleColor=True
          FadeOut=True
          RespawnDeadParticles=False
@@ -307,7 +307,7 @@ defaultproperties
      Emitters(9)=MeshEmitter'CSBadgerFix.FlameBadgerExplosion.MeshEmitter1'
 
      Begin Object Class=MeshEmitter Name=MeshEmitter2
-         StaticMesh=StaticMesh'Badgers_V2beta3.Wreck.BadgerWreck_Wheel'
+         StaticMesh=StaticMesh'Badger_SM.Wreck.BadgerWreck_Wheel'
          UseParticleColor=True
          UseCollision=True
          FadeOut=True
@@ -332,7 +332,7 @@ defaultproperties
      Emitters(10)=MeshEmitter'CSBadgerFix.FlameBadgerExplosion.MeshEmitter2'
 
      Begin Object Class=MeshEmitter Name=MeshEmitter3
-         StaticMesh=StaticMesh'Badgers_V2beta3.Wreck.BadgerWreck_Wheel'
+         StaticMesh=StaticMesh'Badger_SM.Wreck.BadgerWreck_Wheel'
          UseParticleColor=True
          UseCollision=True
          FadeOut=True
@@ -357,7 +357,7 @@ defaultproperties
      Emitters(11)=MeshEmitter'CSBadgerFix.FlameBadgerExplosion.MeshEmitter3'
 
      Begin Object Class=MeshEmitter Name=MeshEmitter4
-         StaticMesh=StaticMesh'Badgers_V2beta3.Wreck.BadgerWreck_Wheel'
+         StaticMesh=StaticMesh'Badger_SM.Wreck.BadgerWreck_Wheel'
          UseParticleColor=True
          UseCollision=True
          FadeOut=True
@@ -382,7 +382,7 @@ defaultproperties
      Emitters(12)=MeshEmitter'CSBadgerFix.FlameBadgerExplosion.MeshEmitter4'
 
      Begin Object Class=MeshEmitter Name=MeshEmitter5
-         StaticMesh=StaticMesh'Badgers_V2beta3.Wreck.BadgerWreck_Wheel'
+         StaticMesh=StaticMesh'Badger_SM.Wreck.BadgerWreck_Wheel'
          UseParticleColor=True
          UseCollision=True
          FadeOut=True

@@ -87,6 +87,28 @@ simulated function ClientKDriverLeave(PlayerController PC)
 }
 
 
+// The turret's Tick is off while it has nothing to do (see BadgertaurTurret.Tick). Turn it back on when
+// somebody lands on the hull or gets in, and when the driver gets out.
+function WakeTurret()
+{
+	local BadgertaurTurret T;
+
+	foreach BasedActors(class'BadgertaurTurret', T)
+		T.RiderAttached();
+}
+
+function Attach(Actor Other)
+{
+	if ( Pawn(Other) != None )
+		WakeTurret();
+}
+
+function DriverLeft()
+{
+	Super.DriverLeft();
+	WakeTurret();
+}
+
 function bool ImportantVehicle()
 {
 	return true;

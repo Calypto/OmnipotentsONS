@@ -116,7 +116,7 @@ defaultproperties
          StartVelocityRadialRange=(Min=-25.000000,Max=-15.000000)
          GetVelocityDirectionFrom=PTVD_AddRadial
      End Object
-     Emitters(0)=SpriteEmitter'Badgers_V2beta3.FlameBadgerNapalmGlobFlames.FlameSprites'
+     Emitters(0)=SpriteEmitter'CSBadgerFix.FlameBadgerNapalmGlobFlames.FlameSprites'
 
      LightType=LT_Steady
      LightEffect=LE_NonIncidence

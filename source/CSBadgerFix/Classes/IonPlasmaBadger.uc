@@ -9,6 +9,20 @@ simulated function PostNetBeginPlay()
     super.PostNetBeginPlay();
 }
 
+// Somebody landed on the hull: wake up the cannon so it can knock them off (see IonPlasmaBadgerWeapon.Tick).
+// Replaces Badger's version, which looks for BadgerTurrets; this vehicle has none.
+function Attach(Actor Other)
+{
+	local IonPlasmaBadgerWeapon W;
+
+	if ( (xPawn(Other) != None) && (Weapons.Length > 0) )
+	{
+		W = IonPlasmaBadgerWeapon(Weapons[0]);
+		if ( W != None )
+			W.RiderAttached();
+	}
+}
+
 function AltFire(optional float F)
 {
 	local PlayerController PC;

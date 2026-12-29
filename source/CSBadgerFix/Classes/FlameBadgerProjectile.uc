@@ -51,9 +51,9 @@ simulated function Explode(vector HitLocation, vector HitNormal)
 
 defaultproperties
 {
-     SubmunitionType=Class'Badgers_V2beta3.FlameBadgerNapalmGlob'
+     SubmunitionType=Class'CSBadgerFix.FlameBadgerNapalmGlob'
      SubmunitionCount=15
      Damage=150.000000
      DamageRadius=400.000000
-     MyDamageType=Class'Badgers_V2beta3.DamTypeFlameBadgerCannon'
+     MyDamageType=Class'CSBadgerFix.DamTypeFlameBadgerCannon'
 }

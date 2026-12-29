@@ -1,26 +1,16 @@
 //=============================================================================
 // BadgertaurLaserTurretPawn.
 //=============================================================================
-class BadgertaurLaserTurretPawn extends BadgerTurretPawn;
-
-simulated function SpecialCalcBehindView(PlayerController PC, out actor ViewActor, out vector CameraLocation, out rotator CameraRotation )
-{
-    // no stupid roll
-    if(Abs(PC.ShakeRot.Pitch) >= 16384)
-    {
-        PC.bEnableAmbientShake = false;
-        PC.StopViewShaking();
-        PC.ShakeOffset = vect(0,0,0);
-        PC.ShakeRot = rot(0,0,0);
-    }
-
-    super.SpecialCalcBehindView(PC, ViewActor, CameraLocation, CameraRotation);
-}
-
+class BadgertaurLaserTurretPawn extends CSBadgerFix.BadgerTurretPawn;
 
 defaultproperties
 {
      GunClass=Class'BadgerTaurV2Omni.BadgertaurLaserTurret'
+     ExitPositions(0)=(X=0.000000,Y=130.000000,Z=40.000000)
+     ExitPositions(1)=(X=0.000000,Y=-130.000000,Z=40.000000)
+     ExitPositions(2)=(X=-130.000000,Y=0.000000,Z=40.000000)
+     ExitPositions(3)=(X=130.000000,Y=0.000000,Z=40.000000)
+     ExitPositions(4)=(Z=200.000000)
      VehiclePositionString="in a Megabadger )o( Laser Turret"
      VehicleNameString="Megabadger )o( Laser Cannon"
 }

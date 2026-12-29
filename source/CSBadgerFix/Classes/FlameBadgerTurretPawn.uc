@@ -16,7 +16,7 @@ class FlameBadgerTurretPawn extends BadgerTurretPawn CacheExempt;
 
 defaultproperties
 {
-     GunClass=Class'Badgers_V2beta3.FlameBadgerTurret'
+     GunClass=Class'CSBadgerFix.FlameBadgerTurret'
      VehiclePositionString="in a Flame Badger Turret"
      VehicleNameString="Flame Badger Turret"
 }

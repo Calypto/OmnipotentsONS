@@ -16,5 +16,5 @@ class FlameBadgerFactory extends BadgerFactory;
 
 defaultproperties
 {
-     VehicleClass=Class'Badgers_V2beta3.FlameBadger'
+     VehicleClass=Class'CSBadgerFix.FlameBadger'
 }

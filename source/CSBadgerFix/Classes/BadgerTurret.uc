@@ -3,6 +3,7 @@ class BadgerTurret extends ONSWeapon;
 
 var vector OldDir;
 var rotator OldRot;
+var bool bSweepIdle; // Tick is off because nobody is standing on the vehicle
 
 #exec OBJ LOAD FILE=..\Animations\ONSWeapons-A.ukx
 
@@ -56,48 +57,74 @@ simulated function PostBeginPlay()
 	OldDir = Vector(CurrentAim);
 }
 
+// Called by the vehicle's Attach() when a pawn lands on it.
+function RiderAttached()
+{
+	local coords WeaponBoneCoords;
+
+	if ( !bSweepIdle )
+		return;
+
+	bSweepIdle = false;
+	WeaponBoneCoords = GetBoneCoords(YawBone);
+	OldDir = WeaponBoneCoords.XAxis;
+	Enable('Tick');
+}
+
+// Knocks pawns standing on the vehicle off when the barrel sweeps into them.
+// Only runs while there is somebody to knock off: it turns itself off, and RiderAttached() turns it back on.
 function Tick(float Delta)
 {
 	local int i;
+	local bool bHasRiders, bCanSweep;
+	local Vehicle V;
 	local xPawn P;
 	local vector NewDir, PawnDir;
-    local coords WeaponBoneCoords;
+	local coords WeaponBoneCoords;
 
+	V = Vehicle(Base);
+	if ( V == None )
+		return;
 
-    Super.Tick(Delta);
+	WeaponBoneCoords = GetBoneCoords(YawBone);
+	NewDir = WeaponBoneCoords.XAxis;
+	bCanSweep = (V.Controller != None) && (NewDir.Z < 0.9);
 
-	if ( (Role == ROLE_Authority) && (Base != None) )
+	for ( i=0; i<V.Attached.Length; i++ )
 	{
-	    WeaponBoneCoords = GetBoneCoords(YawBone);
-		NewDir = WeaponBoneCoords.XAxis;
-		if ( (Vehicle(Base).Controller != None) && (NewDir.Z < 0.9) )
+		P = xPawn(V.Attached[i]);
+		if ( (P != None) && (P != V.Driver) )
 		{
-			for ( i=0; i<Base.Attached.Length; i++ )
+			bHasRiders = true;
+			if ( bCanSweep && (P.Physics != PHYS_None) )
 			{
-				P = XPawn(Base.Attached[i]);
-				if ( (P != None) && (P.Physics != PHYS_None) && (P != Vehicle(Base).Driver) )
+				PawnDir = P.Location - WeaponBoneCoords.Origin;
+				PawnDir.Z = 0;
+				PawnDir = Normal(PawnDir);
+				if ( ((PawnDir.X <= NewDir.X) && (PawnDir.X > OldDir.X))
+					|| ((PawnDir.X >= NewDir.X) && (PawnDir.X < OldDir.X)) )
 				{
-					PawnDir = P.Location - WeaponBoneCoords.Origin;
-					PawnDir.Z = 0;
-					PawnDir = Normal(PawnDir);
-					if ( ((PawnDir.X <= NewDir.X) && (PawnDir.X > OldDir.X))
-						|| ((PawnDir.X >= NewDir.X) && (PawnDir.X < OldDir.X)) )
+					if ( ((PawnDir.Y <= NewDir.Y) && (PawnDir.Y > OldDir.Y))
+						|| ((PawnDir.Y >= NewDir.Y) && (PawnDir.X < OldDir.Y)) )
 					{
-						if ( ((PawnDir.Y <= NewDir.Y) && (PawnDir.Y > OldDir.Y))
-							|| ((PawnDir.Y >= NewDir.Y) && (PawnDir.X < OldDir.Y)) )
-						{
-							P.SetPhysics(PHYS_Falling);
-							P.Velocity = WeaponBoneCoords.YAxis;
-							if ( ((NewDir - OldDir) Dot WeaponBoneCoords.YAxis) < 0 )
-								P.Velocity *= -1;
-							P.Velocity = 500 * (P.Velocity + 0.3*NewDir);
-							P.Velocity.Z = 200;
-						}
+						P.SetPhysics(PHYS_Falling);
+						P.Velocity = WeaponBoneCoords.YAxis;
+						if ( ((NewDir - OldDir) Dot WeaponBoneCoords.YAxis) < 0 )
+							P.Velocity *= -1;
+						P.Velocity = 500 * (P.Velocity + 0.3*NewDir);
+						P.Velocity.Z = 200;
 					}
 				}
 			}
 		}
-		OldDir = NewDir;
+	}
+	OldDir = NewDir;
+
+	// Only these vehicles call RiderAttached(). On any other vehicle, Tick has to stay on.
+	if ( !bHasRiders && ((Badger(V) != None) || (HoverBadgerOmni(V) != None)) )
+	{
+		bSweepIdle = true;
+		Disable('Tick');
 	}
 }
 

@@ -1,7 +1,7 @@
 //=============================================================================
 // BadgertaurTurret.
 //=============================================================================
-class BadgertaurTurret extends BadgerTurret;
+class BadgertaurTurret extends CSBadgerFix.BadgerTurret;
 
 var() int ProjPerFire;
 var() int AltFireProjPerFire;
@@ -75,55 +75,86 @@ function byte BestMode()
 	return 0;
 }
 
-simulated function PostBeginPlay()
+// Alt fire only zooms: no firing effects when fire is released while the zoom button is held.
+simulated function ClientStartFire(Controller C, bool bAltFire)
 {
-	Super.PostBeginPlay();
-
-	OldDir = Vector(CurrentAim);
+	if ( !bAltFire )
+		Super.ClientStartFire(C, bAltFire);
 }
 
+// Replaces the parent's Tick: turns the turret back to the center after the driver gets out, and knocks off
+// pawns standing on the vehicle when the barrel sweeps into them. Once neither has anything to do, it turns
+// itself off. The vehicle turns it back on with RiderAttached().
 function Tick(float Delta)
 {
 	local int i;
+	local bool bDriven, bHasRiders, bCanSweep;
+	local Vehicle V;
 	local xPawn P;
 	local vector NewDir, PawnDir;
-    local coords WeaponBoneCoords;
+	local coords WeaponBoneCoords;
 
-
-    Super.Tick(Delta);
-
-	if ( (Role == ROLE_Authority) && (Base != None) )
+	bDriven = (Instigator != None) && (Instigator.PlayerReplicationInfo != None);
+	if ( bDriven )
+		bForceCenterAim = false;
+	else if ( !bActive )
 	{
-	    WeaponBoneCoords = GetBoneCoords(YawBone);
-		NewDir = WeaponBoneCoords.XAxis;
-		if ( (Vehicle(Base).Controller != None) && (NewDir.Z < 0.9) )
+		if ( CurrentAim != rot(0,0,0) )
 		{
-			for ( i=0; i<Base.Attached.Length; i++ )
+			bForceCenterAim = true;
+			bActive = true;
+		}
+	}
+	else if ( CurrentAim == rot(0,0,0) )
+		bActive = false;
+
+	V = Vehicle(Base);
+	if ( V == None )
+		return;
+
+	WeaponBoneCoords = GetBoneCoords(YawBone);
+	NewDir = WeaponBoneCoords.XAxis;
+	bCanSweep = (V.Controller != None) && (NewDir.Z < 0.9);
+
+	for ( i=0; i<V.Attached.Length; i++ )
+	{
+		P = xPawn(V.Attached[i]);
+		if ( (P != None) && (P != V.Driver) )
+		{
+			bHasRiders = true;
+			if ( bCanSweep && (P.Physics != PHYS_None) )
 			{
-				P = XPawn(Base.Attached[i]);
-				if ( (P != None) && (P.Physics != PHYS_None) && (P != Vehicle(Base).Driver) )
+				PawnDir = P.Location - WeaponBoneCoords.Origin;
+				PawnDir.Z = 0;
+				PawnDir = Normal(PawnDir);
+				if ( ((PawnDir.X <= NewDir.X) && (PawnDir.X > OldDir.X))
+					|| ((PawnDir.X >= NewDir.X) && (PawnDir.X < OldDir.X)) )
 				{
-					PawnDir = P.Location - WeaponBoneCoords.Origin;
-					PawnDir.Z = 0;
-					PawnDir = Normal(PawnDir);
-					if ( ((PawnDir.X <= NewDir.X) && (PawnDir.X > OldDir.X))
-						|| ((PawnDir.X >= NewDir.X) && (PawnDir.X < OldDir.X)) )
+					if ( ((PawnDir.Y <= NewDir.Y) && (PawnDir.Y > OldDir.Y))
+						|| ((PawnDir.Y >= NewDir.Y) && (PawnDir.X < OldDir.Y)) )
 					{
-						if ( ((PawnDir.Y <= NewDir.Y) && (PawnDir.Y > OldDir.Y))
-							|| ((PawnDir.Y >= NewDir.Y) && (PawnDir.X < OldDir.Y)) )
-						{
-							P.SetPhysics(PHYS_Falling);
-							P.Velocity = WeaponBoneCoords.YAxis;
-							if ( ((NewDir - OldDir) Dot WeaponBoneCoords.YAxis) < 0 )
-								P.Velocity *= -1;
-							P.Velocity = 500 * (P.Velocity + 0.3*NewDir);
-							P.Velocity.Z = 200;
-						}
+						P.SetPhysics(PHYS_Falling);
+						P.Velocity = WeaponBoneCoords.YAxis;
+						if ( ((NewDir - OldDir) Dot WeaponBoneCoords.YAxis) < 0 )
+							P.Velocity *= -1;
+						P.Velocity = 500 * (P.Velocity + 0.3*NewDir);
+						P.Velocity.Z = 200;
 					}
 				}
 			}
 		}
-		OldDir = NewDir;
+	}
+	OldDir = NewDir;
+
+	// Without a driver, keep going until the turret is centered.
+	if ( bHasRiders || (!bDriven && (bActive || (CurrentAim != rot(0,0,0)))) )
+		return;
+
+	// Only these vehicles wake the turret for all of this. On any other vehicle, Tick has to stay on.
+	if ( (Badgertaur(V) != None) || (Badgertaur242(V) != None) )
+	{
+		bSweepIdle = true;
+		Disable('Tick');
 	}
 }
 
@@ -274,10 +305,12 @@ defaultproperties
      ProjPerFire=2
      SpreadStyle=SS_Random
      PitchUpLimit=9000
+     WeaponFireOffset=0.000000
      RotationsPerSecond=0.070000
      RedSkin=Texture'MoreBadgers.Badgertaur.BadgertaurRed'
      BlueSkin=Texture'MoreBadgers.Badgertaur.BadgertaurBlue'
      FireInterval=3.000000
+     EffectEmitterClass=Class'CSBadgerFix.BadgerFireEffect'
      FireSoundClass=Sound'Minotaur_Sound.Minotaurcannon'
      FireSoundVolume=1100.000000
      RotateSound=Sound'Minotaur_Sound.Minotaurturret'
@@ -286,5 +319,6 @@ defaultproperties
      ShakeOffsetMag=(Z=11.000000)
      ShakeOffsetRate=(Z=300.000000)
      ShakeOffsetTime=15.000000
+     AIInfo(0)=(bTrySplash=True,bLeadTarget=True,WarnTargetPct=0.750000,RefireRate=0.800000)
      DrawScale=2.000000
 }

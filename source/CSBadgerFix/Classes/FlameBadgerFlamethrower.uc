@@ -161,17 +161,17 @@ defaultproperties
      PitchUpLimit=14000
      WeaponFireAttachmentBone="MinigunFire"
      bAmbientFireSound=True
-     RedSkin=Shader'Badgers_V2beta3.Skins.FlameBadgerRed'
-     BlueSkin=Shader'Badgers_V2beta3.Skins.FlameBadgerBlue'
+     RedSkin=Shader'CSBadgerFix.FlameBadger.FlameBadgerRed'
+     BlueSkin=Shader'CSBadgerFix.FlameBadger.FlameBadgerBlue'
      FireInterval=0.100000
      AltFireInterval=0.100000
      AltFireForce="minifireb"
      AltFireProjectileClass=Class'CSBadgerFix.BadgerFlameProjectile'
-     AmbientEffectEmitterClass=Class'Badgers_V2beta3.FlameBadgerFlamethrowerEmitter'
-     FireSoundClass=Sound'Badgers_V2beta3.FlamethrowerLoop'
+     AmbientEffectEmitterClass=Class'CSBadgerFix.FlameBadgerFlamethrowerEmitter'
+     FireSoundClass=Sound'CSBadgerFix.FlamethrowerLoop'
      AmbientSoundScaling=2.000000
-     ProjectileClass=Class'Badgers_V2beta3.FlameBadgerFlameProjectile'
+     ProjectileClass=Class'CSBadgerFix.FlameBadgerFlameProjectile'
      AIInfo(0)=(bLeadTarget=True,WarnTargetPct=0.500000,RefireRate=0.700000)
-     Mesh=SkeletalMesh'Badgers_V2beta3.BadgerMinigun'
+     Mesh=SkeletalMesh'CSBadgerFix.BadgerMinigun'
      SoundRadius=500.000000
 }

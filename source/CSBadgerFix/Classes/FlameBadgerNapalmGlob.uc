@@ -298,7 +298,7 @@ defaultproperties
      Speed=600.000000
      MaxSpeed=1000.000000
      Damage=7.000000
-     MyDamageType=Class'Badgers_V2beta3.DamTypeFlameBadgerNapalmGlob'
+     MyDamageType=Class'CSBadgerFix.DamTypeFlameBadgerNapalmGlob'
      ImpactSound=SoundGroup'WeaponSounds.BioRifle.BioRifleGoo2'
      bNetTemporary=False
      Physics=PHYS_Falling

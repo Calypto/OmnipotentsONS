@@ -143,7 +143,7 @@ defaultproperties
      Damage=40.000000
      DamageRadius=80.000000
      MomentumTransfer=10000.000000
-     MyDamageType=Class'Badgers_V2beta3.DamTypeFlameBadgerFlamethrower'
+     MyDamageType=Class'CSBadgerFix.DamTypeFlameBadgerFlamethrower'
      LightType=LT_FadeOut
      LightHue=25
      LightSaturation=30

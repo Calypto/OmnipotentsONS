@@ -10,6 +10,16 @@ class Badger extends ONSWheeledCraft;
 #exec OBJ LOAD FILE=..\textures\Badger_Tex.utx
 #exec OBJ LOAD FILE=..\StaticMeshes\Badger_SM.usx
 
+// Somebody landed on the hull: wake up the turrets that can knock them off (see BadgerTurret.Tick).
+function Attach(Actor Other)
+{
+	local BadgerTurret T;
+
+	if ( xPawn(Other) != None )
+		foreach BasedActors(class'BadgerTurret', T)
+			T.RiderAttached();
+}
+
 function float BotDesireability(Actor S, int TeamIndex, Actor Objective)
 {
 	local Bot B;
