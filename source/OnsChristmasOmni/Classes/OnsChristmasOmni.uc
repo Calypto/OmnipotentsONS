@@ -12,6 +12,9 @@ class OnsChristmasOmni extends Mutator;
 #exec MESH SCALE MESH=XMasWreathNull X=1.0 Y=1.0 Z=1.0
 #exec MESH SETTEXTURE MESH=XMasWreathNull NUM=0 TEXTURE=XMasWreathBlueUtx
 
+// WebAdmin and the Rules tab make one page for each settings group.
+const SettingsGroup = "OnsChristmasOmni";
+
 var config string RedTeamPowerCoreString, BlueTeamPowerCoreString;
 var config string RedPowerCoreAttackedString, BluePowerCoreAttackedString;
 var config string RedPowerNodeAttackedString, BluePowerNodeAttackedString;
@@ -40,6 +43,11 @@ var localized string BagDisplayText[4], BagDescText[4];
 // Candy canes on the weapon lockers (from TheCatcher's Candy Canes V1.1).
 var config bool bCandyCanes;
 var localized string CandyCanesDisplayText, CandyCanesDescText;
+
+// No banner or mutator notices in the server and client logs. Errors and the messages picked with
+// DebugLogFlags (none by default) are still logged.
+var config bool bDisableLogMessages;
+var localized string DisableLogDisplayText, DisableLogDescText;
 
 var config int DebugLogFlags;
 var int DebugLogFlags_Info;
@@ -85,19 +93,22 @@ function PostBeginPlay()
 		Log( "****"@ModuleName$".PostBeginPlay: Called" );
 
 	Super.PostBeginPlay();
-	log("###############################");
-	log("#        ONS Christmas        #");
-	log("#         UT2004 Omni         #");
-	log("#       By TheCatcher         #");
-	log("#  Christmas Caps by Dr.SiN   #");
-	log("#    Inspired by Dr.SiN's     #");
-	log("#    CaptureTheTree for UT    #");
-	log("###############################");
-	log("# Config: UT2004.ini");
-	log("# [OnsChristmasOmni.OnsChristmasOmni]");
-	log("# AlwaysUseCaps="$AlwaysUseCaps);
-	log("# bSantaBags="$bSantaBags);
-	log("# bCandyCanes="$bCandyCanes);
+	if ( !bDisableLogMessages )
+		{
+		log("###############################");
+		log("#        ONS Christmas        #");
+		log("#         UT2004 Omni         #");
+		log("#       By TheCatcher         #");
+		log("#  Christmas Caps by Dr.SiN   #");
+		log("#    Inspired by Dr.SiN's     #");
+		log("#    CaptureTheTree for UT    #");
+		log("###############################");
+		log("# Config: UT2004.ini");
+		log("# [OnsChristmasOmni.OnsChristmasOmni]");
+		log("# AlwaysUseCaps="$AlwaysUseCaps);
+		log("# bSantaBags="$bSantaBags);
+		log("# bCandyCanes="$bCandyCanes);
+		}
 
 	if ( ! bInitialized )
 		{
@@ -146,17 +157,20 @@ local bool bUseBags, bUseCanes;
 		{
 		if ( bUseCaps && !AlwaysUseCaps && ( ( M.GroupName == "Capture The Tree" ) || ( M.GroupName == "SantaHat" ) ) )
 			{
-			Log( "****"@ModuleName$".SetupOptions: Found"@M.GroupName$", not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
+			if ( !bDisableLogMessages )
+				Log( "****"@ModuleName$".SetupOptions: Found"@M.GroupName$", not using ONS Christmas Hats! To use ONS Christmas Hats set AlwaysUseCaps" );
 			bUseCaps = False;
 			}
 		else if ( bUseBags && ( M.GroupName == "SantaBags" ) )
 			{
-			Log( "****"@ModuleName$".SetupOptions: Found the Santa Bags mutator, not using ONS Christmas Santa Bags!" );
+			if ( !bDisableLogMessages )
+				Log( "****"@ModuleName$".SetupOptions: Found the Santa Bags mutator, not using ONS Christmas Santa Bags!" );
 			bUseBags = False;
 			}
 		else if ( bUseCanes && ( M.GroupName == "CandyCanes" ) )
 			{
-			Log( "****"@ModuleName$".SetupOptions: Found the Candy Canes mutator, not using ONS Christmas Candy Canes!" );
+			if ( !bDisableLogMessages )
+				Log( "****"@ModuleName$".SetupOptions: Found the Candy Canes mutator, not using ONS Christmas Candy Canes!" );
 			bUseCanes = False;
 			}
 		}
@@ -173,6 +187,7 @@ local bool bUseBags, bUseCanes;
 	Client.bTrees = bActive;
 	Client.bHats = bUseCaps;
 	Client.bCandyCanes = bUseCanes;
+	Client.bLogMessages = !bDisableLogMessages;
 	if ( !bUseBags )
 		return;
 
@@ -538,11 +553,12 @@ static function FillPlayInfo(PlayInfo PlayInfo)
 {
 	Super.FillPlayInfo(PlayInfo);
 
-	PlayInfo.AddSetting(default.RulesGroup, "bSantaBags", default.BagDisplayText[0], 0, 1, "Check");
-	PlayInfo.AddSetting(default.RulesGroup, "bTeamColoredBags", default.BagDisplayText[1], 0, 1, "Check");
-	PlayInfo.AddSetting(default.RulesGroup, "MaxBagHeads", default.BagDisplayText[2], 0, 1, "Text", "2;0:99");
-	PlayInfo.AddSetting(default.RulesGroup, "InitialBagHeads", default.BagDisplayText[3], 0, 1, "Text", "2;0:99");
-	PlayInfo.AddSetting(default.RulesGroup, "bCandyCanes", default.CandyCanesDisplayText, 0, 1, "Check");
+	PlayInfo.AddSetting(SettingsGroup, "bSantaBags", default.BagDisplayText[0], 0, 1, "Check");
+	PlayInfo.AddSetting(SettingsGroup, "bTeamColoredBags", default.BagDisplayText[1], 0, 1, "Check");
+	PlayInfo.AddSetting(SettingsGroup, "MaxBagHeads", default.BagDisplayText[2], 0, 1, "Text", "2;0:99");
+	PlayInfo.AddSetting(SettingsGroup, "InitialBagHeads", default.BagDisplayText[3], 0, 1, "Text", "2;0:99");
+	PlayInfo.AddSetting(SettingsGroup, "bCandyCanes", default.CandyCanesDisplayText, 0, 1, "Check");
+	PlayInfo.AddSetting(SettingsGroup, "bDisableLogMessages", default.DisableLogDisplayText, 0, 1, "Check");
 }
 
 static event string GetDescriptionText(string PropName)
@@ -554,6 +570,7 @@ static event string GetDescriptionText(string PropName)
 		case "MaxBagHeads":			return default.BagDescText[2];
 		case "InitialBagHeads":		return default.BagDescText[3];
 		case "bCandyCanes":			return default.CandyCanesDescText;
+		case "bDisableLogMessages":	return default.DisableLogDescText;
 		}
 	return Super.GetDescriptionText(PropName);
 }
@@ -562,6 +579,7 @@ defaultproperties
 {
      bSantaBags=True
      bCandyCanes=True
+     bDisableLogMessages=True
      MaxBagHeads=6
      EmptyBagDepthPercent=0.330000
      EmptyBagWidthPercent=0.500000
@@ -575,6 +593,8 @@ defaultproperties
      BagDescText(3)="How many heads are in a new Santa bag. Each frag adds one."
      CandyCanesDisplayText="Candy Canes"
      CandyCanesDescText="Turn the center post of every weapon locker into a candy cane."
+     DisableLogDisplayText="Disable Log Messages"
+     DisableLogDescText="Keep the ONS Christmas banner, settings, and notices out of the server and client logs."
      RedTeamPowerCoreString="Red Team Wreath Constructed!"
      BlueTeamPowerCoreString="Blue Team Wreath Constructed!"
      RedPowerCoreAttackedString="Red Team Christmas Tree is under Attack!"

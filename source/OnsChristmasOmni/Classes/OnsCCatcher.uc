@@ -74,6 +74,18 @@ simulated function UpdatePrecacheMaterials()
     Super.UpdatePrecacheMaterials();
 }
 
+// Called by OnsCClient, unless the server has bDisableLogMessages on.
+simulated final function LogBanner()
+{
+	log("###############################");
+	log("#    ONS Christmas (Client)   #");
+	log("#         UT2004 Omni         #");
+	log("#       By TheCatcher         #");
+	log("#    Inspired by Dr.SiN's     #");
+	log("#    CaptureTheTree for UT    #");
+	log("###############################");
+}
+
 simulated function PostNetBeginPlay()
 {
 local ONSPowerCore cONSPowerCore;
@@ -85,14 +97,6 @@ local AnnouncerVoice cAnnouncerVoice;
 		{
 		if ( 0 != ( DebugLogFlags & DebugLogFlags_Called ) )
 			Log( "****"@ModuleName$".PostNetBeginPlay: Called" );
-
-		log("###############################");
-		log("#    ONS Christmas (Client)   #");
-		log("#         UT2004 Omni         #");
-		log("#       By TheCatcher         #");
-		log("#    Inspired by Dr.SiN's     #");
-		log("#    CaptureTheTree for UT    #");
-		log("###############################");
 
 		bFinalTreeSMCouldBeWrong = True;
 		bInitialTreeSMCouldBeWrong = True;

@@ -9,6 +9,7 @@ class OnsCClient extends ReplicationInfo;
 
 // Options, set once by OnsChristmasOmni.
 var bool  bTrees, bHats, bBags, bTeamColoredBags, bCandyCanes;
+var bool  bLogMessages;		// !bDisableLogMessages, so the default costs no bandwidth
 var byte  MaxBagHeads, InitialBagHeads;
 var float EmptyBagWidth, EmptyBagDepth;
 
@@ -37,7 +38,7 @@ var bool  bCanesPlaced;
 replication
 {
 	reliable if ( Role == ROLE_Authority )
-		bTrees, bHats, bBags, bTeamColoredBags, bCandyCanes, MaxBagHeads, InitialBagHeads,
+		bTrees, bHats, bBags, bTeamColoredBags, bCandyCanes, bLogMessages, MaxBagHeads, InitialBagHeads,
 		EmptyBagWidth, EmptyBagDepth, bTreesSwapped, TreeUpdates, HeadSlots;
 }
 
@@ -151,6 +152,8 @@ simulated function Timer()
 			if ( Level.GetLocalPlayerController() != None )
 			{
 				Catcher = Spawn(class'OnsCCatcher');
+				if ( bLogMessages && Catcher != None )
+					Catcher.LogBanner();
 				LastTreeUpdates = TreeUpdates - 1;
 			}
 		}
